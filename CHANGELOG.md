@@ -11,56 +11,15 @@ Initial repository bootstrap. No public releases yet.
 
 ## [1.7.0] - 2026-12-13
 
-The DeltaForge platform: the desktop app, the command-line interface, and the control-plane server. This release brings subsurface and energy data in natively, with quality control in SQL, adds enterprise sign-in and a managed compute fleet that scales without cutting a query, and hardens how secrets and logins are held.
+DeltaForge 1.7.0 brings subsurface and energy data in natively, adds enterprise single sign-on, and runs compute as a managed fleet.
 
-### Subsurface and energy formats, natively
-
-- Twenty-five upstream energy formats read as tables with no conversion step: seismic (SEG-Y, SEG-D, ZGY, VDS, SGZ), wells (LAS 1.2 to 3.0, DLIS, LIS, WITSML, the RMS well), positioning (UKOOA P1/90, IOGP P6/11 and P2/11), models and grids (RESQML, the ECLIPSE family, GRDECL, ROFF), surfaces and maps (ZMAP+, Irap, GeoTIFF, Shapefile), and geotechnical AGS4. Each file is recognised by its content, read in parallel blocks, from local disk or cloud storage.
-- `DISCOVER ... WITH (DELTA = '<zone>.<schema>')` turns a folder of delivered files into Delta tables in one statement.
-- Each column carries its meaning from the format's published standard, shown when you browse the catalog.
-- `SSQC <zone> PATH '<path>'` checks a delivery against a built-in rule library for every format and your own YAML rule packs, with a verdict per file and a finding per rule. `WITH (RESULT = 'stats')` or `'proof'` measures what the files hold, and `RECONCILE = '<zone>.<schema>.<table>'` compares the files with the Delta table they were loaded into, file by file.
-- `SSWRITE <zone> PATH '<path>' FROM <table>` writes a LAS file from Delta tables.
-- A Subsurface workbench in the desktop app shows each format's tables and demos.
-
-### Enterprise sign-in
-
-- Single sign-on through OpenID Connect: Microsoft Entra ID, AWS Cognito, Google Workspace, Okta, or any OIDC provider. Users are created on first sign-in and your identity provider's groups map onto DeltaForge roles. Local password sign-in keeps working alongside it.
-- One browser sign-in per machine is shared by the VS Code extension, the command line and the MCP server.
-
-### Security
-
-- Stored secrets are sealed at rest in the catalog, and compute nodes receive references, resolving values only where they are used.
-- A compute node's copy of a person's login works only from that node.
-- A table with pseudonymisation rules is never served without them: if the rules cannot be applied, the table is refused.
-- A pipeline saved by anyone but a tenant administrator needs approval before it runs.
-
-### Compute fleet
-
-- The control plane decides how many workers each pool needs and the platform's applier (KEDA on Container Apps and Kubernetes, a scaler on ECS and Cloud Run, a local applier on the desktop) makes it so. A pool never shrinks while one of its workers holds work, so scaling never cuts a running query.
-- Every client enters through the control plane, which picks a compute node and relays the query, so nodes need no public address of their own.
-- Deployment templates for Azure Container Apps (Bicep and Terraform), AWS and Google Cloud.
-
-### Pipelines and orchestration
-
-- Schedules fire exactly once, catch up on fires missed while the platform was down when you ask them to, and can be chained to run after other schedules.
-- Runs take inputs and controls, and a backfill runs only the steps that lineage says are affected.
-- A CI workflow (GitHub Actions OIDC) or a key holder can sync a workspace's repository at a commit and fire chosen schedules with a scoped credential, and follow the request to its outcome.
-- Each workspace repository either follows its branch automatically or holds its commit until it is moved, so dev, test and production take a change when they are asked to.
-
-### Licensing
-
-- Air-gapped activation: a license activated offline runs with no contact until it expires, alongside the online token and its grace window.
-
-### Editors and AI tools
-
-- The VS Code extension shows the app's own pages in editor tabs, with its menu in the side bar.
-- The MCP server can search the whole estate, give a table's dossier (columns, row grain, observed joins and freshness) and its run history, probe what a deployment supports, and read governed data in two steps.
-
-### Performance
-
-- A large CSV file is scanned on every core at once, split at exact record boundaries.
-
-<!-- built from 732e11c52105928f37044965cca3b8e033b5f0ad -->
+- **Subsurface and energy formats.** Twenty-five formats, among them SEG-Y, LAS, DLIS, RESQML and ECLIPSE, read as tables, and `DISCOVER` turns a delivery folder into Delta tables in one statement.
+- **Quality control in SQL.** `SSQC` checks a delivery against a built-in rule library and your own YAML rules, with a verdict per file.
+- **Single sign-on.** Sign in through Microsoft Entra ID, Okta, Google Workspace, AWS Cognito or any OpenID Connect provider. One sign-in is shared by the VS Code extension, the command line and the MCP server.
+- **Managed compute fleet.** The control plane routes every query and scales compute without cutting a running query, on Azure Container Apps, Kubernetes, AWS and Google Cloud.
+- **Security.** Stored secrets are sealed at rest, and compute nodes resolve them only where they are used.
+- **Pipelines.** Schedules fire exactly once, can catch up and run after one another, and a CI workflow can sync a workspace to a commit and start its schedules.
+- **Offline licensing.** A license can be activated on an air-gapped machine.
 
 ## [1.2.0] - 2026-07-16
 
