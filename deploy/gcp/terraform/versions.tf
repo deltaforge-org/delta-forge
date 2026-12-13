@@ -4,7 +4,9 @@ terraform {
   required_providers {
     google = {
       source  = "hashicorp/google"
-      version = ">= 5.0, < 7.0"
+      # 6.50 is the release this layout was validated with (the Cloud Run worker
+      # pool resource with Direct VPC egress).
+      version = ">= 6.50, < 7.0"
     }
     random = {
       source  = "hashicorp/random"

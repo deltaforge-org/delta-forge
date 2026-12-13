@@ -3,17 +3,25 @@
 # package-marketplace.sh
 # ======================
 #
-# Build the Azure Marketplace "Azure Application" offer artifacts for the three
-# DeltaForge license tiers: community, standard, professional.
+# Build the Azure Marketplace "Azure Application" offer artifacts: the plans of
+# the DeltaForge offer, one a license tier (community, standard, professional),
+# and the one plan of the DeltaForge Subsurface QC offer (subsurface-qc).
 #
-# For each tier this script:
-#   1. Compiles deploy/azure/<tier>.bicep to mainTemplate.json with the Azure CLI
+# Each plan is a template and its deployment wizard:
+#   community, standard, professional
+#       deploy/azure/<tier>.bicep and deploy/azure/createUiDefinition.json
+#   subsurface-qc
+#       delta-forge-subsurface-qc/deploy/azure/main.bicep and
+#       delta-forge-subsurface-qc/deploy/azure/createUiDefinition.json
+#
+# For each plan this script:
+#   1. Compiles the plan's bicep to mainTemplate.json with the Azure CLI
 #      bicep compiler (az bicep build).
-#   2. Copies deploy/azure/createUiDefinition.json next to it. Both files land at
+#   2. Copies the plan's createUiDefinition.json next to it. Both files land at
 #      the ROOT of the staging folder, never in a subfolder, because the Azure
 #      Marketplace "Azure Application" package requires mainTemplate.json and
 #      createUiDefinition.json at the zip root.
-#   3. Zips the staged folder contents into deploy/azure/dist/<tier>.zip so that
+#   3. Zips the staged folder contents into deploy/azure/dist/<plan>.zip so that
 #      both files sit at the archive root.
 #   4. Runs ARM-TTK (Azure/arm-ttk, Test-AzTemplate via pwsh) over the staged
 #      folder and prints a per-tier PASS/FAIL summary (count of failed tests).
@@ -40,13 +48,23 @@
 #     absent.
 #
 # Usage:
-#   bash deploy/azure/package-marketplace.sh
+#   bash deploy/azure/package-marketplace.sh                     # the three tiers
 #   bash deploy/azure/package-marketplace.sh community           # one tier only
 #   bash deploy/azure/package-marketplace.sh community standard  # a subset
+#   bash deploy/azure/package-marketplace.sh subsurface-qc       # the QC offer's plan
 #
 # Environment overrides (all optional):
-#   DF_SKIP_ARMTTK=1   Skip the ARM-TTK validation pass entirely.
-#   DF_ARMTTK_DIR      Use an existing ARM-TTK clone instead of the cache dir.
+#   DF_SKIP_ARMTTK=1     Skip the ARM-TTK validation pass entirely.
+#   DF_ARMTTK_DIR        Use an existing ARM-TTK clone instead of the cache dir.
+#   DF_ARMTTK_STRICT=1   Turn a NON-ZERO ARM-TTK failed-test count into a hard
+#                        failure (non-zero exit). Off by default so the counts
+#                        stay advisory for interactive packaging; the release
+#                        orchestrator (scripts/release/publish-azure-marketplace.sh)
+#                        sets it so a Marketplace submission cannot proceed on a
+#                        template that would fail Microsoft's own ARM-TTK gate.
+#   DF_ARMTTK_REQUIRE=1  With STRICT, ALSO fail when ARM-TTK could not run at all
+#                        (no pwsh / no clone; reported as "not run"), so a strict
+#                        release run cannot silently skip validation.
 #
 # Requirements:
 #   - az CLI with the bicep extension (az bicep build).
@@ -54,8 +72,8 @@
 #   - pwsh (PowerShell 7+) for ARM-TTK; optional, validation is skipped without it.
 #   - zip OR pwsh (for Compress-Archive) to build the archives.
 #
-# Exit status: 0 when every requested tier produced its zip. Non-zero only when a
-# zip could NOT be produced for one or more tiers (a hard packaging failure). A
+# Exit status: 0 when every requested plan produced its zip. Non-zero only when a
+# zip could NOT be produced for one or more plans (a hard packaging failure). A
 # non-zero ARM-TTK failed-test count does NOT fail the script; it is reported in
 # the summary so a human (or a later gate) decides what to do with it.
 
@@ -69,11 +87,32 @@ AZURE_DIR="${SCRIPT_DIR}"
 DIST_DIR="${AZURE_DIR}/dist"
 STAGE_DIR="${AZURE_DIR}/.stage"
 ARMTTK_CACHE_DIR="${DF_ARMTTK_DIR:-${AZURE_DIR}/.arm-ttk}"
-CREATE_UI_DEF="${AZURE_DIR}/createUiDefinition.json"
+WORKSPACE_ROOT="$(cd "${AZURE_DIR}/../.." >/dev/null 2>&1 && pwd)"
+QC_AZURE_DIR="${WORKSPACE_ROOT}/delta-forge-subsurface-qc/deploy/azure"
 
-ALL_TIERS=(community standard professional)
+# The plans packaged with no argument: the DeltaForge offer's license tiers
+# and the pay-per-use plan (a managed application plan the Marketplace
+# metering service bills per DFCU; see deploy/azure/payg.bicep).
+ALL_TIERS=(community standard professional payg)
+# Every plan this script packages.
+KNOWN_PLANS=(community standard professional payg subsurface-qc)
 
-# Tiers may be passed as positional args; default to all three.
+# plan_bicep <plan> / plan_ui <plan>: the template and the wizard of a plan.
+plan_bicep() {
+  case "$1" in
+    subsurface-qc) printf '%s\n' "${QC_AZURE_DIR}/main.bicep" ;;
+    *)             printf '%s\n' "${AZURE_DIR}/$1.bicep" ;;
+  esac
+}
+plan_ui() {
+  case "$1" in
+    subsurface-qc) printf '%s\n' "${QC_AZURE_DIR}/createUiDefinition.json" ;;
+    payg)          printf '%s\n' "${AZURE_DIR}/createUiDefinition.payg.json" ;;
+    *)             printf '%s\n' "${AZURE_DIR}/createUiDefinition.json" ;;
+  esac
+}
+
+# Plans may be passed as positional args; default to the three tiers.
 if [ "$#" -gt 0 ]; then
   TIERS=("$@")
 else
@@ -279,14 +318,17 @@ make_zip() {
 }
 
 # --------------------------------------------------------------------------
-# build_tier <tier>: compile, stage, and zip one tier. Echoes a single summary
-# line on stdout in the form "<tier>|<zip_path_or_dash>|<armttk_count>" so the
+# build_tier <plan>: compile, stage, and zip one plan. Echoes a single summary
+# line on stdout in the form "<plan>|<zip_path_or_dash>|<armttk_count>" so the
 # main loop can collect it for the final table. Returns 0 only when the zip was
 # produced.
 # --------------------------------------------------------------------------
 build_tier() {
   local tier="$1"
-  local bicep="${AZURE_DIR}/${tier}.bicep"
+  local bicep
+  bicep="$(plan_bicep "${tier}")"
+  local create_ui_def
+  create_ui_def="$(plan_ui "${tier}")"
   local tier_stage="${STAGE_DIR}/${tier}"
   local main_template="${tier_stage}/mainTemplate.json"
   local staged_ui="${tier_stage}/createUiDefinition.json"
@@ -301,8 +343,8 @@ build_tier() {
     return 1
   fi
 
-  if [ ! -f "${CREATE_UI_DEF}" ]; then
-    err "createUiDefinition.json not found: ${CREATE_UI_DEF}; skipping ${tier}."
+  if [ ! -f "${create_ui_def}" ]; then
+    err "createUiDefinition.json not found: ${create_ui_def}; skipping ${tier}."
     printf '%s\n' "${tier}|-|skip-no-ui"
     return 1
   fi
@@ -322,7 +364,7 @@ build_tier() {
   fi
 
   # Step 1: compile the bicep to mainTemplate.json.
-  log "Compiling ${tier}.bicep -> mainTemplate.json ..."
+  log "Compiling ${bicep} -> mainTemplate.json ..."
   if ! az bicep build --file "${bicep}" --outfile "${main_template}"; then
     err "az bicep build failed for ${tier}; skipping ${tier}."
     printf '%s\n' "${tier}|-|skip-bicep-build"
@@ -336,7 +378,7 @@ build_tier() {
 
   # Step 2: copy createUiDefinition.json next to mainTemplate.json (zip root).
   log "Staging createUiDefinition.json ..."
-  if ! cp -f "${CREATE_UI_DEF}" "${staged_ui}"; then
+  if ! cp -f "${create_ui_def}" "${staged_ui}"; then
     err "failed to copy createUiDefinition.json into ${tier_stage}; skipping ${tier}."
     printf '%s\n' "${tier}|-|skip-copy-ui"
     return 1
@@ -387,14 +429,14 @@ for tier in "${TIERS[@]}"; do
   # Validate the tier name against the known set so a typo fails loudly here
   # rather than producing a confusing "bicep not found" later.
   known=0
-  for t in "${ALL_TIERS[@]}"; do
+  for t in "${KNOWN_PLANS[@]}"; do
     if [ "${tier}" = "${t}" ]; then
       known=1
       break
     fi
   done
   if [ "${known}" -eq 0 ]; then
-    warn "unknown tier '${tier}' (expected one of: ${ALL_TIERS[*]}); skipping."
+    warn "unknown plan '${tier}' (expected one of: ${KNOWN_PLANS[*]}); skipping."
     SUMMARY_LINES+=("${tier}|-|skip-unknown-tier")
     HARD_FAILURES=$((HARD_FAILURES + 1))
     continue
@@ -440,6 +482,51 @@ if [ "${HARD_FAILURES}" -gt 0 ]; then
   exit 1
 fi
 
+# --------------------------------------------------------------------------
+# Optional strict ARM-TTK gate. Advisory by default; the release orchestrator
+# opts in via DF_ARMTTK_STRICT=1 so a submission cannot ride a failing template.
+# --------------------------------------------------------------------------
+if [ "${DF_ARMTTK_STRICT:-0}" = "1" ]; then
+  STRICT_FAILURES=0
+  for entry in "${SUMMARY_LINES[@]}"; do
+    rest="${entry#*|}"
+    count="${rest#*|}"
+    case "${count}" in
+      -1)
+        # ARM-TTK did not run for this tier.
+        if [ "${DF_ARMTTK_REQUIRE:-0}" = "1" ]; then
+          err "strict: ARM-TTK did not run for tier '${entry%%|*}' and DF_ARMTTK_REQUIRE=1."
+          STRICT_FAILURES=$((STRICT_FAILURES + 1))
+        else
+          warn "strict: ARM-TTK did not run for tier '${entry%%|*}' (not required; set DF_ARMTTK_REQUIRE=1 to enforce)."
+        fi
+        ;;
+      skip-*)
+        # A packaging skip already counted as a HARD_FAILURE above; nothing more.
+        ;;
+      0)
+        : # clean.
+        ;;
+      *[!0-9]*)
+        warn "strict: non-numeric ARM-TTK count '${count}' for tier '${entry%%|*}'; treating as a failure."
+        STRICT_FAILURES=$((STRICT_FAILURES + 1))
+        ;;
+      *)
+        # A positive integer = real ARM-TTK failures.
+        err "strict: tier '${entry%%|*}' has ${count} ARM-TTK failure(s)."
+        STRICT_FAILURES=$((STRICT_FAILURES + 1))
+        ;;
+    esac
+  done
+  if [ "${STRICT_FAILURES}" -gt 0 ]; then
+    err "DF_ARMTTK_STRICT=1: ${STRICT_FAILURES} tier(s) failed the ARM-TTK gate; refusing to certify these artifacts."
+    exit 2
+  fi
+  log "DF_ARMTTK_STRICT=1: all tiers passed the ARM-TTK gate."
+fi
+
 log "All requested tiers packaged. Zips are in ${DIST_DIR}."
-log "ARM-TTK failed-test counts above are advisory; a non-zero count does not fail this script."
+if [ "${DF_ARMTTK_STRICT:-0}" != "1" ]; then
+  log "ARM-TTK failed-test counts above are advisory; a non-zero count does not fail this script (set DF_ARMTTK_STRICT=1 to gate)."
+fi
 exit 0

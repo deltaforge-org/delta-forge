@@ -1,0 +1,629 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/0.1.2-preview/CreateUIDefinition.MultiVm.json#",
+  "handler": "Microsoft.Azure.CreateUIDef",
+  "version": "0.1.2-preview",
+  "parameters": {
+    "config": {
+      "isWizard": false,
+      "basics": {
+        "description": "Deploy DeltaForge on Azure in a few clicks: paste your license key, choose an admin login, done. Everything else (PostgreSQL catalog, ADLS Gen2 and NFS storage, Key Vaults, autoscaled compute workers) is provisioned with working defaults, and internal credentials are generated automatically and stored in the deployment Key Vault."
+      }
+    },
+    "basics": [
+      {
+        "name": "billingInfo",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "icon": "Info",
+          "text": "Pay per use: Azure Marketplace bills the compute DeltaForge uses, per DFCU (one DFCU is one core for one hour), on your Azure invoice. No license key is needed, every feature is included, and you choose how many compute nodes may run. Azure infrastructure (Container Apps, PostgreSQL, storage) is billed by Azure as usual."
+        }
+      },
+      {
+        "name": "namePrefix",
+        "type": "Microsoft.Common.TextBox",
+        "label": "Resource name prefix",
+        "defaultValue": "deltaforge",
+        "toolTip": "Short prefix used to name every resource (lowercase, must start with a letter, 3 to 16 characters). A globally-unique suffix is appended automatically.",
+        "constraints": {
+          "required": true,
+          "regex": "^[a-z][a-z0-9]{2,15}$",
+          "validationMessage": "Lowercase only, must start with a letter, 3 to 16 characters."
+        }
+      },
+      {
+        "name": "adminEmail",
+        "type": "Microsoft.Common.TextBox",
+        "label": "Admin account email",
+        "defaultValue": "admin@yourcompany.com",
+        "toolTip": "Email address for the seeded administrator account created on first boot.",
+        "constraints": {
+          "required": true,
+          "regex": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "validationMessage": "Enter a valid email address."
+        }
+      },
+      {
+        "name": "adminPassword",
+        "type": "Microsoft.Common.PasswordBox",
+        "label": {
+          "password": "Admin account password",
+          "confirmPassword": "Confirm admin password"
+        },
+        "toolTip": "Password for the seeded administrator account. Stored in Key Vault and wired to the platform as DELTA_FORGE_ADMIN_PASSWORD.",
+        "constraints": {
+          "required": true,
+          "regex": "^.{12,}$",
+          "validationMessage": "Use at least 12 characters."
+        },
+        "options": {
+          "hideConfirmation": false
+        }
+      },
+      {
+        "name": "generatedInfo",
+        "type": "Microsoft.Common.InfoBox",
+        "visible": true,
+        "options": {
+          "icon": "Info",
+          "text": "That is everything required. The engineer account and PostgreSQL passwords are generated automatically and stored in the deployment Key Vault; database sizing and container images can be tuned on the Advanced tab if needed."
+        }
+      }
+    ],
+    "steps": [
+      {
+        "name": "mailStep",
+        "label": "Email (optional)",
+        "elements": [
+          {
+            "name": "mailInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "icon": "Info",
+              "text": "Choose how DeltaForge sends outbound email (invitations, notifications). Select None to skip for now (mail is logged instead of sent); every option can be changed later from the console."
+            }
+          },
+          {
+            "name": "mailProvider",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Email provider",
+            "defaultValue": "None (log mail, configure later)",
+            "toolTip": "Microsoft Entra application sends through the Microsoft Graph API with app-only credentials, the cloud-native option on Azure. SMTP relays through a classic mail server.",
+            "constraints": {
+              "required": true,
+              "allowedValues": [
+                {
+                  "label": "None (log mail, configure later)",
+                  "value": "none"
+                },
+                {
+                  "label": "Microsoft Entra application (Microsoft Graph, recommended)",
+                  "value": "msgraph"
+                },
+                {
+                  "label": "SMTP relay",
+                  "value": "smtp"
+                }
+              ]
+            }
+          },
+          {
+            "name": "msgraphSection",
+            "type": "Microsoft.Common.Section",
+            "label": "Microsoft Entra application",
+            "visible": "[equals(steps('mailStep').mailProvider, 'msgraph')]",
+            "elements": [
+              {
+                "name": "msgraphInfo",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": true,
+                "options": {
+                  "icon": "Info",
+                  "text": "Register an application in Microsoft Entra ID, grant it the Microsoft Graph application permission Mail.Send with admin consent, and create a client secret. The sender mailbox must be a real mailbox in your tenant that the application is allowed to send as."
+                }
+              },
+              {
+                "name": "msgraphTenantId",
+                "type": "Microsoft.Common.TextBox",
+                "label": "Directory (tenant) ID",
+                "defaultValue": "",
+                "toolTip": "The Entra tenant ID (GUID) from the app registration's Overview page.",
+                "constraints": {
+                  "required": true,
+                  "regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                  "validationMessage": "Enter the tenant ID as a GUID."
+                }
+              },
+              {
+                "name": "msgraphClientId",
+                "type": "Microsoft.Common.TextBox",
+                "label": "Application (client) ID",
+                "defaultValue": "",
+                "toolTip": "The application (client) ID (GUID) from the app registration's Overview page.",
+                "constraints": {
+                  "required": true,
+                  "regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                  "validationMessage": "Enter the application (client) ID as a GUID."
+                }
+              },
+              {
+                "name": "msgraphClientSecret",
+                "type": "Microsoft.Common.PasswordBox",
+                "label": {
+                  "password": "Client secret",
+                  "confirmPassword": "Confirm client secret"
+                },
+                "toolTip": "A client secret created under the app registration's Certificates and secrets page. Stored as a container secret.",
+                "constraints": {
+                  "required": true
+                },
+                "options": {
+                  "hideConfirmation": false
+                }
+              },
+              {
+                "name": "msgraphFrom",
+                "type": "Microsoft.Common.TextBox",
+                "label": "Sender mailbox (From address)",
+                "defaultValue": "",
+                "toolTip": "The mailbox outbound mail is sent from, e.g. noreply@yourcompany.com. Must exist in the tenant the application belongs to.",
+                "constraints": {
+                  "required": true,
+                  "regex": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                  "validationMessage": "Enter a valid email address."
+                }
+              }
+            ]
+          },
+          {
+            "name": "smtpSection",
+            "type": "Microsoft.Common.Section",
+            "label": "SMTP relay",
+            "visible": "[equals(steps('mailStep').mailProvider, 'smtp')]",
+            "elements": [
+              {
+                "name": "smtpHost",
+                "type": "Microsoft.Common.TextBox",
+                "label": "SMTP host",
+                "defaultValue": "",
+                "toolTip": "Hostname of your SMTP server.",
+                "constraints": {
+                  "required": true,
+                  "regex": "^[A-Za-z0-9.-]+$",
+                  "validationMessage": "Enter a valid hostname."
+                }
+              },
+              {
+                "name": "smtpPort",
+                "type": "Microsoft.Common.TextBox",
+                "label": "SMTP port",
+                "defaultValue": "587",
+                "toolTip": "TCP port of the SMTP server (commonly 587 for STARTTLS or 465 for implicit TLS).",
+                "constraints": {
+                  "required": false,
+                  "regex": "^([1-9][0-9]{0,4})$",
+                  "validationMessage": "Enter a port number between 1 and 65535."
+                }
+              },
+              {
+                "name": "smtpUsername",
+                "type": "Microsoft.Common.TextBox",
+                "label": "SMTP username",
+                "defaultValue": "",
+                "toolTip": "Username for SMTP authentication. Leave blank if your relay does not require it.",
+                "constraints": {
+                  "required": false,
+                  "regex": "^.{0,256}$",
+                  "validationMessage": "Maximum 256 characters."
+                }
+              },
+              {
+                "name": "smtpPassword",
+                "type": "Microsoft.Common.PasswordBox",
+                "label": {
+                  "password": "SMTP password",
+                  "confirmPassword": "Confirm SMTP password"
+                },
+                "toolTip": "Password for SMTP authentication. Stored as a container secret.",
+                "constraints": {
+                  "required": false
+                },
+                "options": {
+                  "hideConfirmation": false
+                }
+              },
+              {
+                "name": "mailFrom",
+                "type": "Microsoft.Common.TextBox",
+                "label": "From address",
+                "defaultValue": "",
+                "toolTip": "Envelope From address for outbound email. Defaults to the SMTP username when blank.",
+                "constraints": {
+                  "required": false,
+                  "regex": "^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                  "validationMessage": "Enter a valid email address or leave blank."
+                }
+              },
+              {
+                "name": "smtpStartTls",
+                "type": "Microsoft.Common.CheckBox",
+                "label": "Use STARTTLS",
+                "toolTip": "Enable STARTTLS when connecting to the SMTP server. Recommended for port 587.",
+                "defaultValue": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "advancedStep",
+        "label": "Advanced",
+        "elements": [
+          {
+            "name": "advancedInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "icon": "Info",
+              "text": "Every field here has a working default. Override container images only for a private or air-gapped registry, and adjust sizing only if you understand the Azure Container Apps Consumption limits (0.25 to 4 vCPU)."
+            }
+          },
+          {
+            "name": "imageSection",
+            "type": "Microsoft.Common.Section",
+            "label": "Container images",
+            "elements": [
+              {
+                "name": "image",
+                "type": "Microsoft.Common.TextBox",
+                "label": "Platform image",
+                "defaultValue": "ghcr.io/deltaforge-org/deltaforge-server:latest",
+                "toolTip": "Fully-qualified DeltaForge Platform container image reference. Defaults to the published public image.",
+                "constraints": {
+                  "required": true,
+                  "regex": "^[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?(@sha256:[A-Fa-f0-9]{64})?$",
+                  "validationMessage": "Enter a valid container image reference, e.g. ghcr.io/deltaforge-org/deltaforge-server:latest."
+                }
+              },
+              {
+                "name": "computeImage",
+                "type": "Microsoft.Common.TextBox",
+                "label": "Compute (worker) image",
+                "defaultValue": "ghcr.io/deltaforge-org/deltaforge-compute:latest",
+                "toolTip": "Fully-qualified DeltaForge Compute container image every worker replica runs. Defaults to the published public image.",
+                "constraints": {
+                  "required": true,
+                  "regex": "^[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?(@sha256:[A-Fa-f0-9]{64})?$",
+                  "validationMessage": "Enter a valid container image reference, e.g. ghcr.io/deltaforge-org/deltaforge-compute:latest."
+                }
+              },
+              {
+                "name": "guiImage",
+                "type": "Microsoft.Common.TextBox",
+                "label": "GUI image",
+                "defaultValue": "ghcr.io/deltaforge-org/deltaforge-gui:latest",
+                "toolTip": "Fully-qualified DeltaForge GUI container image the browser GUI app runs. Defaults to the published public image.",
+                "constraints": {
+                  "required": true,
+                  "regex": "^[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?(@sha256:[A-Fa-f0-9]{64})?$",
+                  "validationMessage": "Enter a valid container image reference, e.g. ghcr.io/deltaforge-org/deltaforge-gui:latest."
+                }
+              }
+            ]
+          },
+          {
+            "name": "registrySection",
+            "type": "Microsoft.Common.Section",
+            "label": "Private registry (optional)",
+            "elements": [
+              {
+                "name": "registryServer",
+                "type": "Microsoft.Common.TextBox",
+                "label": "Registry login server",
+                "defaultValue": "",
+                "toolTip": "Private registry login server (e.g. myregistry.azurecr.io). Leave blank to pull the default public images.",
+                "constraints": {
+                  "required": false,
+                  "regex": "^$|^[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]+)?$",
+                  "validationMessage": "Enter a valid registry host or leave blank."
+                }
+              },
+              {
+                "name": "registryUsername",
+                "type": "Microsoft.Common.TextBox",
+                "label": "Registry username",
+                "defaultValue": "",
+                "toolTip": "Username for the private registry. Only needed when a registry login server is set.",
+                "constraints": {
+                  "required": false,
+                  "regex": "^.{0,256}$",
+                  "validationMessage": "Maximum 256 characters."
+                }
+              },
+              {
+                "name": "registryPassword",
+                "type": "Microsoft.Common.PasswordBox",
+                "label": {
+                  "password": "Registry password / token",
+                  "confirmPassword": "Confirm registry password"
+                },
+                "toolTip": "Password or token for the private registry. Only needed when a registry login server is set.",
+                "constraints": {
+                  "required": false
+                },
+                "options": {
+                  "hideConfirmation": false
+                }
+              }
+            ]
+          },
+          {
+            "name": "sizingSection",
+            "type": "Microsoft.Common.Section",
+            "label": "Sizing",
+            "elements": [
+              {
+                "name": "cpuCores",
+                "type": "Microsoft.Common.DropDown",
+                "label": "Platform vCPU",
+                "defaultValue": "2.0",
+                "toolTip": "vCPU allocated to the Platform container. Azure Container Apps Consumption supports 0.25 to 4 vCPU and the value must pair with memory.",
+                "constraints": {
+                  "required": true,
+                  "allowedValues": [
+                    {
+                      "label": "0.5",
+                      "value": "0.5"
+                    },
+                    {
+                      "label": "1.0",
+                      "value": "1.0"
+                    },
+                    {
+                      "label": "2.0",
+                      "value": "2.0"
+                    },
+                    {
+                      "label": "4.0",
+                      "value": "4.0"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "memory",
+                "type": "Microsoft.Common.DropDown",
+                "label": "Platform memory",
+                "defaultValue": "4Gi",
+                "toolTip": "Memory allocated to the Platform container. Must pair with the chosen vCPU per the Azure Container Apps Consumption ratio.",
+                "constraints": {
+                  "required": true,
+                  "allowedValues": [
+                    {
+                      "label": "1Gi",
+                      "value": "1Gi"
+                    },
+                    {
+                      "label": "2Gi",
+                      "value": "2Gi"
+                    },
+                    {
+                      "label": "4Gi",
+                      "value": "4Gi"
+                    },
+                    {
+                      "label": "8Gi",
+                      "value": "8Gi"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "computeCpuCores",
+                "type": "Microsoft.Common.DropDown",
+                "label": "Worker vCPU",
+                "defaultValue": "2.0",
+                "toolTip": "vCPU allocated to each worker replica. Azure Container Apps Consumption supports 0.25 to 4 vCPU and the value must pair with worker memory.",
+                "constraints": {
+                  "required": true,
+                  "allowedValues": [
+                    {
+                      "label": "0.5",
+                      "value": "0.5"
+                    },
+                    {
+                      "label": "1.0",
+                      "value": "1.0"
+                    },
+                    {
+                      "label": "2.0",
+                      "value": "2.0"
+                    },
+                    {
+                      "label": "4.0",
+                      "value": "4.0"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "computeMemory",
+                "type": "Microsoft.Common.DropDown",
+                "label": "Worker memory",
+                "defaultValue": "4Gi",
+                "toolTip": "Memory allocated to each worker replica. Must pair with the chosen worker vCPU per the Azure Container Apps Consumption ratio.",
+                "constraints": {
+                  "required": true,
+                  "allowedValues": [
+                    {
+                      "label": "1Gi",
+                      "value": "1Gi"
+                    },
+                    {
+                      "label": "2Gi",
+                      "value": "2Gi"
+                    },
+                    {
+                      "label": "4Gi",
+                      "value": "4Gi"
+                    },
+                    {
+                      "label": "8Gi",
+                      "value": "8Gi"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "dbSection",
+            "type": "Microsoft.Common.Section",
+            "label": "Database and storage",
+            "elements": [
+              {
+                "name": "pgTier",
+                "type": "Microsoft.Common.DropDown",
+                "label": "PostgreSQL tier",
+                "defaultValue": "Burstable",
+                "toolTip": "Compute tier of the PostgreSQL flexible server hosting the DeltaForge catalog. Burstable is the lowest cost; pick a SKU below that belongs to the same tier family.",
+                "constraints": {
+                  "required": true,
+                  "allowedValues": [
+                    {
+                      "label": "Burstable",
+                      "value": "Burstable"
+                    },
+                    {
+                      "label": "General Purpose",
+                      "value": "GeneralPurpose"
+                    },
+                    {
+                      "label": "Memory Optimized",
+                      "value": "MemoryOptimized"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "pgSkuName",
+                "type": "Microsoft.Common.TextBox",
+                "label": "PostgreSQL SKU name",
+                "defaultValue": "Standard_B1ms",
+                "toolTip": "PostgreSQL flexible server SKU. Burstable SKUs start with Standard_B (e.g. Standard_B1ms); General Purpose start with Standard_D; Memory Optimized start with Standard_E.",
+                "constraints": {
+                  "required": true,
+                  "regex": "^Standard_[BDE][A-Za-z0-9]+$",
+                  "validationMessage": "Enter a valid PostgreSQL SKU, e.g. Standard_B1ms, Standard_D2s_v3, or Standard_E2s_v3."
+                }
+              },
+              {
+                "name": "pgStorageGb",
+                "type": "Microsoft.Common.TextBox",
+                "label": "PostgreSQL storage (GiB)",
+                "defaultValue": "32",
+                "toolTip": "Provisioned storage for the PostgreSQL flexible server, in GiB.",
+                "constraints": {
+                  "required": true,
+                  "regex": "^(3[2-9]|[4-9][0-9]|[1-9][0-9]{2,4}|65536)$",
+                  "validationMessage": "Enter a whole number of GiB (minimum 32)."
+                }
+              },
+              {
+                "name": "dataShareGb",
+                "type": "Microsoft.Common.TextBox",
+                "label": "/data NFS file share size (GiB)",
+                "defaultValue": "100",
+                "toolTip": "Size of the premium NFS file share mounted at /data, in GiB. Premium minimum is 100; maximum is 102400.",
+                "constraints": {
+                  "required": true,
+                  "regex": "^(1[0-9]{2}|[2-9][0-9]{2}|[1-9][0-9]{3,4}|10[0-1][0-9]{3}|102[0-3][0-9]{2}|10240[0-9]|102400)$",
+                  "validationMessage": "Enter a whole number between 100 and 102400."
+                }
+              }
+            ]
+          },
+          {
+            "name": "scalingSection",
+            "type": "Microsoft.Common.Section",
+            "label": "Scaling and spending",
+            "elements": [
+              {
+                "name": "maxComputeNodes",
+                "type": "Microsoft.Common.TextBox",
+                "label": "Most compute nodes",
+                "defaultValue": "10",
+                "toolTip": "The most worker replicas that may run at once (1 to 64). You can lower it any time in DeltaForge's Autoscaling settings; deploy again with a larger value to raise it.",
+                "constraints": {
+                  "required": true,
+                  "regex": "^([1-9]|[1-5][0-9]|6[0-4])$",
+                  "validationMessage": "A whole number from 1 to 64."
+                }
+              },
+              {
+                "name": "marketplaceMaxDfcuPerDay",
+                "type": "Microsoft.Common.TextBox",
+                "label": "Daily DFCU cap",
+                "defaultValue": "0",
+                "toolTip": "The most DFCU the deployment may use per day, a spending cap. 0 for none.",
+                "constraints": {
+                  "required": true,
+                  "regex": "^[0-9]{1,9}$",
+                  "validationMessage": "A whole number of DFCU; 0 for no cap."
+                }
+              },
+              {
+                "name": "scaleTargetTokenSecretName",
+                "type": "Microsoft.Common.TextBox",
+                "label": "Scale-target token secret",
+                "defaultValue": "",
+                "toolTip": "Name of a secret in the system Key Vault holding a personal access token whose one scope is fleet:scale-target. Leave blank on the first deployment: the worker app keeps its minimum until you create the token, store it, and deploy again with its name.",
+                "constraints": {
+                  "required": false,
+                  "regex": "^[0-9A-Za-z-]{0,127}$",
+                  "validationMessage": "A Key Vault secret name: letters, digits and '-', at most 127 characters."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "outputs": {
+      "location": "[location()]",
+      "namePrefix": "[basics('namePrefix')]",
+      "adminEmail": "[basics('adminEmail')]",
+      "adminPassword": "[basics('adminPassword')]",
+      "engineerPassword": "[guid()]",
+      "pgAdminPassword": "[guid()]",
+      "pgTier": "[steps('advancedStep').dbSection.pgTier]",
+      "pgSkuName": "[steps('advancedStep').dbSection.pgSkuName]",
+      "pgStorageGb": "[int(steps('advancedStep').dbSection.pgStorageGb)]",
+      "dataShareGb": "[int(steps('advancedStep').dbSection.dataShareGb)]",
+      "mailProvider": "[steps('mailStep').mailProvider]",
+      "smtpHost": "[if(equals(steps('mailStep').mailProvider, 'smtp'), steps('mailStep').smtpSection.smtpHost, '')]",
+      "smtpPort": "[if(or(not(equals(steps('mailStep').mailProvider, 'smtp')), empty(steps('mailStep').smtpSection.smtpPort)), 587, int(steps('mailStep').smtpSection.smtpPort))]",
+      "smtpUsername": "[if(equals(steps('mailStep').mailProvider, 'smtp'), steps('mailStep').smtpSection.smtpUsername, '')]",
+      "smtpPassword": "[if(equals(steps('mailStep').mailProvider, 'smtp'), steps('mailStep').smtpSection.smtpPassword, '')]",
+      "mailFrom": "[if(equals(steps('mailStep').mailProvider, 'msgraph'), steps('mailStep').msgraphSection.msgraphFrom, if(equals(steps('mailStep').mailProvider, 'smtp'), steps('mailStep').smtpSection.mailFrom, ''))]",
+      "smtpStartTls": "[if(equals(steps('mailStep').mailProvider, 'smtp'), steps('mailStep').smtpSection.smtpStartTls, true)]",
+      "msgraphTenantId": "[if(equals(steps('mailStep').mailProvider, 'msgraph'), steps('mailStep').msgraphSection.msgraphTenantId, '')]",
+      "msgraphClientId": "[if(equals(steps('mailStep').mailProvider, 'msgraph'), steps('mailStep').msgraphSection.msgraphClientId, '')]",
+      "msgraphClientSecret": "[if(equals(steps('mailStep').mailProvider, 'msgraph'), steps('mailStep').msgraphSection.msgraphClientSecret, '')]",
+      "image": "[steps('advancedStep').imageSection.image]",
+      "computeImage": "[steps('advancedStep').imageSection.computeImage]",
+      "guiImage": "[steps('advancedStep').imageSection.guiImage]",
+      "registryServer": "[steps('advancedStep').registrySection.registryServer]",
+      "registryUsername": "[steps('advancedStep').registrySection.registryUsername]",
+      "registryPassword": "[steps('advancedStep').registrySection.registryPassword]",
+      "cpuCores": "[steps('advancedStep').sizingSection.cpuCores]",
+      "memory": "[steps('advancedStep').sizingSection.memory]",
+      "computeCpuCores": "[steps('advancedStep').sizingSection.computeCpuCores]",
+      "computeMemory": "[steps('advancedStep').sizingSection.computeMemory]",
+      "scaleTargetTokenSecretName": "[steps('advancedStep').scalingSection.scaleTargetTokenSecretName]",
+      "maxComputeNodes": "[int(steps('advancedStep').scalingSection.maxComputeNodes)]",
+      "marketplaceMaxDfcuPerDay": "[int(steps('advancedStep').scalingSection.marketplaceMaxDfcuPerDay)]"
+    }
+  }
+}

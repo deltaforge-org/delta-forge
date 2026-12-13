@@ -1,0 +1,642 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.44.1.10279",
+      "templateHash": "11564283876365186627"
+    }
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Location for all resources."
+      }
+    },
+    "namePrefix": {
+      "type": "string",
+      "defaultValue": "deltaforge",
+      "minLength": 3,
+      "maxLength": 16,
+      "metadata": {
+        "description": "Short prefix for resource names. Lowercase letters and digits."
+      }
+    },
+    "image": {
+      "type": "string",
+      "defaultValue": "ghcr.io/deltaforge-org/deltaforge-server:latest",
+      "metadata": {
+        "description": "DeltaForge Platform container image."
+      }
+    },
+    "registryServer": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Registry login server for a private image (e.g. ghcr.io or <acr>.azurecr.io). Empty for a public image."
+      }
+    },
+    "registryUsername": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Registry username (private image)."
+      }
+    },
+    "registryPassword": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Registry password / token (private image)."
+      }
+    },
+    "cpuCores": {
+      "type": "int",
+      "defaultValue": 3,
+      "metadata": {
+        "description": "vCPU for the Platform container."
+      }
+    },
+    "memoryGb": {
+      "type": "int",
+      "defaultValue": 8,
+      "metadata": {
+        "description": "Memory (GiB) for the Platform container."
+      }
+    },
+    "adminEmail": {
+      "type": "string",
+      "defaultValue": "admin@deltaforge.local",
+      "metadata": {
+        "description": "Seeded admin account email."
+      }
+    },
+    "engineerEmail": {
+      "type": "string",
+      "defaultValue": "engineer@deltaforge.local",
+      "metadata": {
+        "description": "Seeded engineer account email."
+      }
+    },
+    "licenseKey": {
+      "type": "securestring",
+      "metadata": {
+        "description": "DeltaForge license key."
+      }
+    },
+    "adminPassword": {
+      "type": "securestring",
+      "metadata": {
+        "description": "Admin password: 12+ characters with a digit and a symbol. On a second apply, the value Key Vault holds as deltaforge-admin-password."
+      }
+    },
+    "engineerPassword": {
+      "type": "securestring",
+      "metadata": {
+        "description": "Engineer password: 12+ characters with a digit and a symbol. On a second apply, the value Key Vault holds as deltaforge-engineer-password."
+      }
+    },
+    "pgAdminPassword": {
+      "type": "securestring",
+      "metadata": {
+        "description": "PostgreSQL administrator password: letters, digits and hyphens. On a second apply, the value Key Vault holds as postgres-admin-password."
+      }
+    },
+    "pgAdminUser": {
+      "type": "string",
+      "defaultValue": "dfadmin",
+      "metadata": {
+        "description": "PostgreSQL administrator login."
+      }
+    },
+    "pgSkuName": {
+      "type": "string",
+      "defaultValue": "Standard_B1ms",
+      "metadata": {
+        "description": "PostgreSQL compute SKU."
+      }
+    },
+    "pgTier": {
+      "type": "string",
+      "defaultValue": "Burstable",
+      "allowedValues": [
+        "Burstable",
+        "GeneralPurpose",
+        "MemoryOptimized"
+      ],
+      "metadata": {
+        "description": "PostgreSQL compute tier."
+      }
+    },
+    "pgStorageGb": {
+      "type": "int",
+      "defaultValue": 32,
+      "metadata": {
+        "description": "PostgreSQL storage (GiB)."
+      }
+    },
+    "pgVersion": {
+      "type": "string",
+      "defaultValue": "16",
+      "metadata": {
+        "description": "PostgreSQL major version."
+      }
+    },
+    "dataShareGb": {
+      "type": "int",
+      "defaultValue": 100,
+      "metadata": {
+        "description": "File share size (GiB) for /data (config + git workspace clones)."
+      }
+    },
+    "mailProvider": {
+      "type": "string",
+      "defaultValue": "none",
+      "allowedValues": [
+        "none",
+        "smtp",
+        "msgraph"
+      ],
+      "metadata": {
+        "description": "Outbound mail provider: none (log only), smtp, or msgraph (Microsoft Entra application via Graph)."
+      }
+    },
+    "smtpHost": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "SMTP server host. Leave empty to skip mailer configuration."
+      }
+    },
+    "smtpPort": {
+      "type": "int",
+      "defaultValue": 587,
+      "metadata": {
+        "description": "SMTP port."
+      }
+    },
+    "smtpUsername": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "SMTP username."
+      }
+    },
+    "smtpPassword": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "SMTP password."
+      }
+    },
+    "mailFrom": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "From address for outbound mail."
+      }
+    },
+    "mailFromName": {
+      "type": "string",
+      "defaultValue": "DeltaForge",
+      "metadata": {
+        "description": "From display name for outbound mail."
+      }
+    },
+    "smtpStartTls": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Use STARTTLS for SMTP."
+      }
+    },
+    "msgraphTenantId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Entra directory (tenant) ID for the Graph mail application."
+      }
+    },
+    "msgraphClientId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Entra application (client) ID for the Graph mail application."
+      }
+    },
+    "msgraphClientSecret": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Client secret for the Graph mail application."
+      }
+    },
+    "enableHttps": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Front the console/API with a Caddy sidecar that terminates HTTPS. Keep true for cloud; false for plain HTTP only."
+      }
+    },
+    "customDomain": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Custom domain for a trusted Let's Encrypt certificate. Point its DNS at the container IP after first deploy. Empty = the *.azurecontainer.io FQDN (Caddy internal cert; browser warning)."
+      }
+    },
+    "caddyImage": {
+      "type": "string",
+      "defaultValue": "caddy:2.8-alpine",
+      "metadata": {
+        "description": "Caddy image for the TLS sidecar."
+      }
+    },
+    "disableDbSsl": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Escape hatch for pre-TLS images only: disable Postgres SSL enforcement and connect with sslmode=disable."
+      }
+    },
+    "nameSalt": {
+      "type": "string",
+      "defaultValue": "[substring(newGuid(), 0, 3)]",
+      "metadata": {
+        "description": "Short random salt (3 chars) mixed into resource names so a redeploy never collides with a soft-deleted Key Vault (or any globally-unique resource) left behind by a prior deploy of the same name. A fresh value is generated per deployment; override it to pin names for an idempotent redeploy."
+      }
+    }
+  },
+  "variables": {
+    "suffix": "[toLower(format('{0}{1}', parameters('nameSalt'), uniqueString(resourceGroup().id)))]",
+    "pgServerName": "[toLower(format('{0}-pg-{1}', parameters('namePrefix'), variables('suffix')))]",
+    "storageName": "[toLower(take(replace(format('{0}{1}', parameters('namePrefix'), variables('suffix')), '-', ''), 24))]",
+    "keyVaultName": "[toLower(take(format('{0}kv{1}', parameters('namePrefix'), variables('suffix')), 24))]",
+    "shareName": "data",
+    "caddyShareName": "caddy",
+    "blobContainerName": "deltatables",
+    "databaseName": "deltaforge",
+    "dnsLabel": "[toLower(format('{0}-{1}', parameters('namePrefix'), variables('suffix')))]",
+    "containerName": "[format('{0}-platform', parameters('namePrefix'))]",
+    "pgFqdn": "[format('{0}.postgres.database.azure.com', variables('pgServerName'))]",
+    "fqdn": "[format('{0}.{1}.azurecontainer.io', variables('dnsLabel'), parameters('location'))]",
+    "caddyDomain": "[if(empty(parameters('customDomain')), variables('fqdn'), parameters('customDomain'))]",
+    "caddyGlobal": "[if(empty(parameters('customDomain')), '\tlocal_certs\n', '')]",
+    "caddyfileContent": "[format('{{\n{0}}}\n{1} {{\n\t@cp path /api/v1/* /device /device/*\n\thandle @cp {{\n\t\treverse_proxy localhost:3000\n\t}}\n\thandle {{\n\t\treverse_proxy localhost:3031\n\t}}\n}}\n', variables('caddyGlobal'), variables('caddyDomain'))]",
+    "sslMode": "[if(parameters('disableDbSsl'), 'disable', 'require')]",
+    "dbUrl": "[format('postgres://{0}:{1}@{2}:5432/{3}?sslmode={4}', parameters('pgAdminUser'), parameters('pgAdminPassword'), variables('pgFqdn'), variables('databaseName'), variables('sslMode'))]",
+    "blobZoneRoot": "[format('abfss://{0}@{1}.dfs.{2}', variables('blobContainerName'), variables('storageName'), environment().suffixes.storage)]",
+    "publicUrl": "[if(parameters('enableHttps'), format('https://{0}', variables('caddyDomain')), format('http://{0}:3031', variables('fqdn')))]",
+    "usePrivateRegistry": "[not(empty(parameters('registryServer')))]",
+    "smtpConfigured": "[and(not(equals(parameters('mailProvider'), 'msgraph')), not(empty(parameters('smtpHost'))))]",
+    "msgraphConfigured": "[and(and(and(equals(parameters('mailProvider'), 'msgraph'), not(empty(parameters('msgraphTenantId')))), not(empty(parameters('msgraphClientId')))), not(empty(parameters('msgraphClientSecret'))))]",
+    "roleBlobContributor": "ba92f5b4-2d11-453d-a403-e96b0029c9fe",
+    "roleKvSecretsUser": "4633458b-17de-408a-b874-0445c86b69e6",
+    "groupPorts": "[if(parameters('enableHttps'), createArray(createObject('protocol', 'TCP', 'port', 443), createObject('protocol', 'TCP', 'port', 80)), createArray(createObject('protocol', 'TCP', 'port', 3031), createObject('protocol', 'TCP', 'port', 3000)))]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.DBforPostgreSQL/flexibleServers",
+      "apiVersion": "2025-08-01",
+      "name": "[variables('pgServerName')]",
+      "location": "[parameters('location')]",
+      "sku": {
+        "name": "[parameters('pgSkuName')]",
+        "tier": "[parameters('pgTier')]"
+      },
+      "properties": {
+        "version": "[parameters('pgVersion')]",
+        "administratorLogin": "[parameters('pgAdminUser')]",
+        "administratorLoginPassword": "[parameters('pgAdminPassword')]",
+        "storage": {
+          "storageSizeGB": "[parameters('pgStorageGb')]"
+        },
+        "network": {
+          "publicNetworkAccess": "Enabled"
+        },
+        "highAvailability": {
+          "mode": "Disabled"
+        },
+        "backup": {
+          "backupRetentionDays": 7,
+          "geoRedundantBackup": "Disabled"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.DBforPostgreSQL/flexibleServers/firewallRules",
+      "apiVersion": "2025-08-01",
+      "name": "[format('{0}/{1}', variables('pgServerName'), 'AllowAzureServices')]",
+      "properties": {
+        "startIpAddress": "0.0.0.0",
+        "endIpAddress": "0.0.0.0"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('pgServerName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.DBforPostgreSQL/flexibleServers/databases",
+      "apiVersion": "2025-08-01",
+      "name": "[format('{0}/{1}', variables('pgServerName'), variables('databaseName'))]",
+      "properties": {
+        "charset": "UTF8",
+        "collation": "en_US.utf8"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('pgServerName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.DBforPostgreSQL/flexibleServers/configurations",
+      "apiVersion": "2025-08-01",
+      "name": "[format('{0}/{1}', variables('pgServerName'), 'azure.extensions')]",
+      "properties": {
+        "value": "btree_gist",
+        "source": "user-override"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('pgServerName'))]"
+      ]
+    },
+    {
+      "condition": "[parameters('disableDbSsl')]",
+      "type": "Microsoft.DBforPostgreSQL/flexibleServers/configurations",
+      "apiVersion": "2025-08-01",
+      "name": "[format('{0}/{1}', variables('pgServerName'), 'require_secure_transport')]",
+      "properties": {
+        "value": "off",
+        "source": "user-override"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('pgServerName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts",
+      "apiVersion": "2026-04-01",
+      "name": "[variables('storageName')]",
+      "location": "[parameters('location')]",
+      "sku": {
+        "name": "Standard_LRS"
+      },
+      "kind": "StorageV2",
+      "properties": {
+        "minimumTlsVersion": "TLS1_2",
+        "allowBlobPublicAccess": false
+      }
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts/fileServices",
+      "apiVersion": "2026-04-01",
+      "name": "[format('{0}/{1}', variables('storageName'), 'default')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts/fileServices/shares",
+      "apiVersion": "2026-04-01",
+      "name": "[format('{0}/{1}/{2}', variables('storageName'), 'default', variables('shareName'))]",
+      "properties": {
+        "shareQuota": "[parameters('dataShareGb')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts/fileServices', variables('storageName'), 'default')]"
+      ]
+    },
+    {
+      "condition": "[parameters('enableHttps')]",
+      "type": "Microsoft.Storage/storageAccounts/fileServices/shares",
+      "apiVersion": "2026-04-01",
+      "name": "[format('{0}/{1}/{2}', variables('storageName'), 'default', variables('caddyShareName'))]",
+      "properties": {
+        "shareQuota": 1
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts/fileServices', variables('storageName'), 'default')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts/blobServices",
+      "apiVersion": "2026-04-01",
+      "name": "[format('{0}/{1}', variables('storageName'), 'default')]",
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "apiVersion": "2026-04-01",
+      "name": "[format('{0}/{1}/{2}', variables('storageName'), 'default', variables('blobContainerName'))]",
+      "properties": {
+        "publicAccess": "None"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices', variables('storageName'), 'default')]"
+      ]
+    },
+    {
+      "type": "Microsoft.KeyVault/vaults",
+      "apiVersion": "2026-02-01",
+      "name": "[variables('keyVaultName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "sku": {
+          "family": "A",
+          "name": "standard"
+        },
+        "tenantId": "[subscription().tenantId]",
+        "enableRbacAuthorization": true,
+        "enableSoftDelete": true,
+        "softDeleteRetentionInDays": 7
+      }
+    },
+    {
+      "type": "Microsoft.KeyVault/vaults/secrets",
+      "apiVersion": "2026-02-01",
+      "name": "[format('{0}/{1}', variables('keyVaultName'), 'postgres-admin-password')]",
+      "properties": {
+        "value": "[parameters('pgAdminPassword')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.KeyVault/vaults/secrets",
+      "apiVersion": "2026-02-01",
+      "name": "[format('{0}/{1}', variables('keyVaultName'), 'deltaforge-admin-password')]",
+      "properties": {
+        "value": "[parameters('adminPassword')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.KeyVault/vaults/secrets",
+      "apiVersion": "2026-02-01",
+      "name": "[format('{0}/{1}', variables('keyVaultName'), 'deltaforge-engineer-password')]",
+      "properties": {
+        "value": "[parameters('engineerPassword')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.KeyVault/vaults/secrets",
+      "apiVersion": "2026-02-01",
+      "name": "[format('{0}/{1}', variables('keyVaultName'), 'deltaforge-license-key')]",
+      "properties": {
+        "value": "[parameters('licenseKey')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+      ]
+    },
+    {
+      "condition": "[variables('smtpConfigured')]",
+      "type": "Microsoft.KeyVault/vaults/secrets",
+      "apiVersion": "2026-02-01",
+      "name": "[format('{0}/{1}', variables('keyVaultName'), 'smtp-password')]",
+      "properties": {
+        "value": "[parameters('smtpPassword')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+      ]
+    },
+    {
+      "condition": "[variables('msgraphConfigured')]",
+      "type": "Microsoft.KeyVault/vaults/secrets",
+      "apiVersion": "2026-02-01",
+      "name": "[format('{0}/{1}', variables('keyVaultName'), 'msgraph-client-secret')]",
+      "properties": {
+        "value": "[parameters('msgraphClientSecret')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.ContainerInstance/containerGroups",
+      "apiVersion": "2025-09-01",
+      "name": "[variables('containerName')]",
+      "location": "[parameters('location')]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "properties": {
+        "osType": "Linux",
+        "restartPolicy": "OnFailure",
+        "imageRegistryCredentials": "[if(variables('usePrivateRegistry'), createArray(createObject('server', parameters('registryServer'), 'username', parameters('registryUsername'), 'password', parameters('registryPassword'))), createArray())]",
+        "ipAddress": {
+          "type": "Public",
+          "dnsNameLabel": "[variables('dnsLabel')]",
+          "ports": "[variables('groupPorts')]"
+        },
+        "volumes": "[concat(createArray(createObject('name', 'data', 'azureFile', createObject('shareName', variables('shareName'), 'storageAccountName', variables('storageName'), 'storageAccountKey', listKeys(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), '2026-04-01').keys[0].value))), if(parameters('enableHttps'), createArray(createObject('name', 'caddy', 'azureFile', createObject('shareName', variables('caddyShareName'), 'storageAccountName', variables('storageName'), 'storageAccountKey', listKeys(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), '2026-04-01').keys[0].value))), createArray()))]",
+        "containers": "[concat(createArray(createObject('name', variables('containerName'), 'properties', createObject('image', parameters('image'), 'resources', createObject('requests', createObject('cpu', parameters('cpuCores'), 'memoryInGB', parameters('memoryGb'))), 'ports', createArray(createObject('protocol', 'TCP', 'port', 3000), createObject('protocol', 'TCP', 'port', 3031)), 'volumeMounts', createArray(createObject('name', 'data', 'mountPath', '/data')), 'environmentVariables', concat(createArray(createObject('name', 'DELTA_FORGE_DB_URL', 'secureValue', variables('dbUrl')), createObject('name', 'DELTA_FORGE_ADMIN_EMAIL', 'value', parameters('adminEmail')), createObject('name', 'DELTA_FORGE_ENGINEER_EMAIL', 'value', parameters('engineerEmail')), createObject('name', 'DELTA_FORGE_ACTIVATE_ON_BOOT', 'value', '1'), createObject('name', 'DELTA_FORGE_COMPUTE_AUTOSPAWN', 'value', '1'), createObject('name', 'DELTA_FORGE_PUBLIC_URL', 'value', variables('publicUrl')), createObject('name', 'AZURE_STORAGE_ACCOUNT_NAME', 'value', variables('storageName')), createObject('name', 'DELTA_FORGE_ADMIN_PASSWORD', 'secureValue', parameters('adminPassword')), createObject('name', 'DELTA_FORGE_ENGINEER_PASSWORD', 'secureValue', parameters('engineerPassword')), createObject('name', 'DELTA_FORGE_LICENSE_KEY', 'secureValue', parameters('licenseKey'))), if(variables('smtpConfigured'), createArray(createObject('name', 'DELTA_FORGE_MAIL_PROVIDER', 'value', 'smtp'), createObject('name', 'DELTA_FORGE_MAIL_FROM', 'value', if(empty(parameters('mailFrom')), parameters('smtpUsername'), parameters('mailFrom'))), createObject('name', 'DELTA_FORGE_MAIL_FROM_NAME', 'value', parameters('mailFromName')), createObject('name', 'DELTA_FORGE_SMTP_HOST', 'value', parameters('smtpHost')), createObject('name', 'DELTA_FORGE_SMTP_PORT', 'value', string(parameters('smtpPort'))), createObject('name', 'DELTA_FORGE_SMTP_USERNAME', 'value', parameters('smtpUsername')), createObject('name', 'DELTA_FORGE_SMTP_STARTTLS', 'value', if(parameters('smtpStartTls'), 'true', 'false')), createObject('name', 'DELTA_FORGE_SMTP_PASSWORD', 'secureValue', parameters('smtpPassword'))), createArray()), if(variables('msgraphConfigured'), createArray(createObject('name', 'DELTA_FORGE_MAIL_PROVIDER', 'value', 'msgraph'), createObject('name', 'DELTA_FORGE_MAIL_FROM', 'value', parameters('mailFrom')), createObject('name', 'DELTA_FORGE_MAIL_FROM_NAME', 'value', parameters('mailFromName')), createObject('name', 'DELTA_FORGE_MSGRAPH_TENANT_ID', 'value', parameters('msgraphTenantId')), createObject('name', 'DELTA_FORGE_MSGRAPH_CLIENT_ID', 'value', parameters('msgraphClientId')), createObject('name', 'DELTA_FORGE_MSGRAPH_CLIENT_SECRET', 'secureValue', parameters('msgraphClientSecret'))), createArray()))))), if(parameters('enableHttps'), createArray(createObject('name', 'caddy', 'properties', createObject('image', parameters('caddyImage'), 'environmentVariables', createArray(createObject('name', 'CADDYFILE', 'value', variables('caddyfileContent'))), 'command', createArray('sh', '-c', 'printf \"%s\" \"$CADDYFILE\" | caddy run --config - --adapter caddyfile'), 'resources', createObject('requests', createObject('cpu', 1, 'memoryInGB', 1)), 'ports', createArray(createObject('protocol', 'TCP', 'port', 443), createObject('protocol', 'TCP', 'port', 80)), 'volumeMounts', createArray(createObject('name', 'caddy', 'mountPath', '/data'))))), createArray()))]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Storage/storageAccounts/fileServices/shares', variables('storageName'), 'default', variables('caddyShareName'))]",
+        "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers/databases', variables('pgServerName'), variables('databaseName'))]",
+        "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers/configurations', variables('pgServerName'), 'azure.extensions')]",
+        "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers/firewallRules', variables('pgServerName'), 'AllowAzureServices')]",
+        "[resourceId('Microsoft.Storage/storageAccounts/fileServices/shares', variables('storageName'), 'default', variables('shareName'))]",
+        "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]",
+        "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', variables('storageName'), 'default', variables('blobContainerName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]",
+      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), resourceId('Microsoft.ContainerInstance/containerGroups', variables('containerName')), variables('roleBlobContributor'))]",
+      "properties": {
+        "principalId": "[reference(resourceId('Microsoft.ContainerInstance/containerGroups', variables('containerName')), '2025-09-01', 'full').identity.principalId]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roleBlobContributor'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ContainerInstance/containerGroups', variables('containerName'))]",
+        "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+      "name": "[guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ContainerInstance/containerGroups', variables('containerName')), variables('roleKvSecretsUser'))]",
+      "properties": {
+        "principalId": "[reference(resourceId('Microsoft.ContainerInstance/containerGroups', variables('containerName')), '2025-09-01', 'full').identity.principalId]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roleKvSecretsUser'))]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ContainerInstance/containerGroups', variables('containerName'))]",
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+      "name": "[guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), deployer().objectId, variables('roleKvSecretsUser'))]",
+      "properties": {
+        "principalId": "[deployer().objectId]",
+        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roleKvSecretsUser'))]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "step1_LoginToDeltaForge": {
+      "type": "string",
+      "value": "[format('Open {0} and sign in with the admin email and password you supplied during deployment.', variables('publicUrl'))]"
+    },
+    "step2_ConnectToolsAndDrivers": {
+      "type": "string",
+      "value": "[format('Point the ODBC/ADBC drivers, the CLI, and BI tools at {0} (health check: {1}/api/v1/health).', variables('publicUrl'), variables('publicUrl'))]"
+    },
+    "step3_RetrieveGeneratedCredentials": {
+      "type": "string",
+      "value": "[format('The engineer and PostgreSQL passwords are stored in Key Vault {0} as secrets deltaforge-engineer-password and postgres-admin-password; pass them again whenever you apply this template again.', variables('keyVaultName'))]"
+    },
+    "step4_RunYourFirstQuery": {
+      "type": "string",
+      "value": "Explore the built-in demo gallery in the GUI to load sample data and run your first queries."
+    },
+    "consoleUrl": {
+      "type": "string",
+      "value": "[variables('publicUrl')]"
+    },
+    "postgresFqdn": {
+      "type": "string",
+      "value": "[variables('pgFqdn')]"
+    },
+    "keyVaultName": {
+      "type": "string",
+      "value": "[variables('keyVaultName')]"
+    },
+    "blobZoneRoot": {
+      "type": "string",
+      "value": "[variables('blobZoneRoot')]"
+    },
+    "httpsEnabled": {
+      "type": "bool",
+      "value": "[parameters('enableHttps')]"
+    },
+    "servedDomain": {
+      "type": "string",
+      "value": "[variables('caddyDomain')]"
+    }
+  }
+}

@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.44.1.10279",
-      "templateHash": "8166019809773665363"
+      "templateHash": "17929080781993284402"
     }
   },
   "parameters": {
@@ -21,15 +21,42 @@
     },
     "image": {
       "type": "string",
-      "defaultValue": "ghcr.io/deltaforge-org/deltaforge-platform:latest"
+      "defaultValue": "ghcr.io/deltaforge-org/deltaforge-server:latest"
     },
     "computeImage": {
       "type": "string",
       "defaultValue": "ghcr.io/deltaforge-org/deltaforge-compute:latest"
     },
-    "computeNodeSecret": {
-      "type": "securestring",
-      "defaultValue": "[newGuid()]"
+    "guiImage": {
+      "type": "string",
+      "defaultValue": "ghcr.io/deltaforge-org/deltaforge-gui:latest"
+    },
+    "scaleTargetTokenSecretName": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "System Key Vault secret holding a personal access token whose one scope is fleet:scale-target; empty leaves the worker app at computeMinReplicas."
+      }
+    },
+    "computeMinReplicas": {
+      "type": "int",
+      "defaultValue": 1,
+      "minValue": 0,
+      "maxValue": 4,
+      "metadata": {
+        "description": "Replicas the worker app keeps while nothing asks for more (also the default pool minimum)."
+      }
+    },
+    "catalogAuth": {
+      "type": "string",
+      "defaultValue": "password",
+      "allowedValues": [
+        "password",
+        "entra"
+      ],
+      "metadata": {
+        "description": "How the platform signs in to PostgreSQL: password, or entra (Microsoft Entra with the deployment identity; choose it on a new deployment)."
+      }
     },
     "registryServer": {
       "type": "string",
@@ -55,11 +82,11 @@
       "type": "string",
       "defaultValue": "4Gi"
     },
-    "slotCpuCores": {
+    "computeCpuCores": {
       "type": "string",
       "defaultValue": "2.0"
     },
-    "slotMemory": {
+    "computeMemory": {
       "type": "string",
       "defaultValue": "4Gi"
     },
@@ -73,7 +100,9 @@
     },
     "licenseKey": {
       "type": "securestring",
-      "defaultValue": ""
+      "metadata": {
+        "description": "DeltaForge license key (required). Get a free Community license by registering at https://console.deltaforge.org, then paste the key here."
+      }
     },
     "consoleUrl": {
       "type": "string",
@@ -83,10 +112,16 @@
       "type": "securestring"
     },
     "engineerPassword": {
-      "type": "securestring"
+      "type": "securestring",
+      "metadata": {
+        "description": "Password of the seeded engineer account (the Marketplace wizard generates one). On a second apply, pass the value Key Vault holds as deltaforge-engineer-password."
+      }
     },
     "pgAdminPassword": {
-      "type": "securestring"
+      "type": "securestring",
+      "metadata": {
+        "description": "PostgreSQL administrator password (the Marketplace wizard generates one). On a second apply, pass the value Key Vault holds as deltaforge-postgres-password."
+      }
     },
     "pgAdminUser": {
       "type": "string",
@@ -147,20 +182,74 @@
       "type": "bool",
       "defaultValue": true
     },
-    "scalingCredentialRef": {
+    "mailProvider": {
+      "type": "string",
+      "defaultValue": "none",
+      "allowedValues": [
+        "none",
+        "smtp",
+        "msgraph"
+      ]
+    },
+    "msgraphTenantId": {
+      "type": "string",
+      "defaultValue": ""
+    },
+    "msgraphClientId": {
+      "type": "string",
+      "defaultValue": ""
+    },
+    "msgraphClientSecret": {
+      "type": "securestring",
+      "defaultValue": ""
+    },
+    "entraSsoClientId": {
+      "type": "string",
+      "defaultValue": ""
+    },
+    "entraSsoTenantId": {
+      "type": "string",
+      "defaultValue": "[tenant().tenantId]"
+    },
+    "entraSsoClientSecret": {
+      "type": "securestring",
+      "defaultValue": ""
+    },
+    "entraSsoAllowedTenants": {
+      "type": "string",
+      "defaultValue": ""
+    },
+    "entraSsoDefaultRole": {
+      "type": "string",
+      "defaultValue": "DATA_ANALYST"
+    },
+    "entraSsoGroupMap": {
       "type": "string",
       "defaultValue": ""
     }
   },
   "variables": {
     "tier": "standard",
-    "slotCount": 4
+    "maxComputeNodes": 4
   },
   "resources": [
     {
       "type": "Microsoft.Resources/deployments",
       "apiVersion": "2025-04-01",
-      "name": "[format('df-slot-pool-{0}', variables('tier'))]",
+      "name": "pid-b8a7e106-fdb2-4bc5-8baf-5b0b18009c18-partnercenter",
+      "properties": {
+        "mode": "Incremental",
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "resources": []
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('df-platform-{0}', variables('tier'))]",
       "properties": {
         "expressionEvaluationOptions": {
           "scope": "inner"
@@ -170,8 +259,8 @@
           "tier": {
             "value": "[variables('tier')]"
           },
-          "slotCount": {
-            "value": "[variables('slotCount')]"
+          "maxComputeNodes": {
+            "value": "[variables('maxComputeNodes')]"
           },
           "location": {
             "value": "[parameters('location')]"
@@ -185,8 +274,17 @@
           "computeImage": {
             "value": "[parameters('computeImage')]"
           },
-          "computeNodeSecret": {
-            "value": "[parameters('computeNodeSecret')]"
+          "guiImage": {
+            "value": "[parameters('guiImage')]"
+          },
+          "scaleTargetTokenSecretName": {
+            "value": "[parameters('scaleTargetTokenSecretName')]"
+          },
+          "computeMinReplicas": {
+            "value": "[parameters('computeMinReplicas')]"
+          },
+          "catalogAuth": {
+            "value": "[parameters('catalogAuth')]"
           },
           "registryServer": {
             "value": "[parameters('registryServer')]"
@@ -206,11 +304,11 @@
           "memory": {
             "value": "[parameters('memory')]"
           },
-          "slotCpuCores": {
-            "value": "[parameters('slotCpuCores')]"
+          "computeCpuCores": {
+            "value": "[parameters('computeCpuCores')]"
           },
-          "slotMemory": {
-            "value": "[parameters('slotMemory')]"
+          "computeMemory": {
+            "value": "[parameters('computeMemory')]"
           },
           "adminEmail": {
             "value": "[parameters('adminEmail')]"
@@ -272,8 +370,35 @@
           "smtpStartTls": {
             "value": "[parameters('smtpStartTls')]"
           },
-          "scalingCredentialRef": {
-            "value": "[parameters('scalingCredentialRef')]"
+          "mailProvider": {
+            "value": "[parameters('mailProvider')]"
+          },
+          "msgraphTenantId": {
+            "value": "[parameters('msgraphTenantId')]"
+          },
+          "msgraphClientId": {
+            "value": "[parameters('msgraphClientId')]"
+          },
+          "msgraphClientSecret": {
+            "value": "[parameters('msgraphClientSecret')]"
+          },
+          "entraSsoClientId": {
+            "value": "[parameters('entraSsoClientId')]"
+          },
+          "entraSsoTenantId": {
+            "value": "[parameters('entraSsoTenantId')]"
+          },
+          "entraSsoClientSecret": {
+            "value": "[parameters('entraSsoClientSecret')]"
+          },
+          "entraSsoAllowedTenants": {
+            "value": "[parameters('entraSsoAllowedTenants')]"
+          },
+          "entraSsoDefaultRole": {
+            "value": "[parameters('entraSsoDefaultRole')]"
+          },
+          "entraSsoGroupMap": {
+            "value": "[parameters('entraSsoGroupMap')]"
           }
         },
         "template": {
@@ -283,22 +408,22 @@
             "_generator": {
               "name": "bicep",
               "version": "0.44.1.10279",
-              "templateHash": "1205915961437979021"
+              "templateHash": "4399783530660397968"
             }
           },
           "parameters": {
             "tier": {
               "type": "string",
               "metadata": {
-                "description": "License tier this template is packaged for (community | standard | professional). Informational; drives resource tags only."
+                "description": "Plan this template is packaged for (community | standard | professional, or payg for Azure Marketplace pay per use). Informational; drives resource tags only."
               }
             },
-            "slotCount": {
+            "maxComputeNodes": {
               "type": "int",
               "minValue": 1,
               "maxValue": 64,
               "metadata": {
-                "description": "Number of pre-created compute slots in the pool (the license node ceiling minus the 1 always-on embedded node on the platform)."
+                "description": "Most replicas of the worker app. The control-plane app runs no compute node of its own, so this is every node the license permits; the tier wrappers keep one in hand for the replica a new revision starts before the old one stops."
               }
             },
             "location": {
@@ -319,7 +444,7 @@
             },
             "image": {
               "type": "string",
-              "defaultValue": "ghcr.io/deltaforge-org/deltaforge-platform:latest",
+              "defaultValue": "ghcr.io/deltaforge-org/deltaforge-server:latest",
               "metadata": {
                 "description": "DeltaForge Platform container image. Defaults to the published public image; override only for a private/air-gapped registry."
               }
@@ -328,7 +453,7 @@
               "type": "string",
               "defaultValue": "ghcr.io/deltaforge-org/deltaforge-compute:latest",
               "metadata": {
-                "description": "DeltaForge Compute (worker) container image run by every slot in the pool. Defaults to the published public image."
+                "description": "DeltaForge Compute (worker) container image every replica of the worker app runs. Defaults to the published public image."
               }
             },
             "guiImage": {
@@ -342,14 +467,34 @@
               "type": "bool",
               "defaultValue": true,
               "metadata": {
-                "description": "Deploy the client apps (GUI + compute slots). Staged-deploy gate: deploy once with false (Postgres + the authoritative server only), wait for the server to finish bootstrapping the shared catalog, then deploy again with true to bring up the GUI and compute slots against a seeded database. ARM dependsOn orders resource CREATION but not runtime READINESS, so this gate is what enforces pg -> server-bootstrapped -> gui/compute."
+                "description": "Deploy the client apps (GUI + worker app). Staged-deploy gate: deploy once with false (Postgres + the authoritative server only), wait for the server to finish bootstrapping the shared catalog, then deploy again with true to bring up the GUI and the workers against a seeded database. ARM dependsOn orders resource CREATION but not runtime READINESS, so this gate is what enforces pg -> server-bootstrapped -> gui/compute."
               }
             },
-            "computeNodeSecret": {
-              "type": "securestring",
-              "defaultValue": "[newGuid()]",
+            "scaleTargetTokenSecretName": {
+              "type": "string",
+              "defaultValue": "",
               "metadata": {
-                "description": "Shared secret the compute slots register with (NODE_SECRET). Auto-generated per deployment; no need to supply one."
+                "description": "Name of a secret in the system Key Vault holding a personal access token whose one scope is fleet:scale-target (an administrator: POST /api/v1/account/tokens with \"scopes\": [\"fleet:scale-target\"]). The scale rule presents it to the target endpoint. Empty deploys the worker app at computeMinReplicas, unscaled, until one is added and the template applied again."
+              }
+            },
+            "computeMinReplicas": {
+              "type": "int",
+              "defaultValue": 1,
+              "minValue": 0,
+              "maxValue": 64,
+              "metadata": {
+                "description": "Replicas the worker app keeps while nothing asks for more, so the first query does not wait for a cold start. Also the default pool's minimum in the control plane, so both agree."
+              }
+            },
+            "catalogAuth": {
+              "type": "string",
+              "defaultValue": "password",
+              "allowedValues": [
+                "password",
+                "entra"
+              ],
+              "metadata": {
+                "description": "How the control plane and the GUI sign in to PostgreSQL. password: the admin password in a Key Vault reference (the default, and the only choice for a deployment made before this option, whose tables the admin owns). entra: Microsoft Entra authentication with the deployment identity; no database password is used. Choose entra on a NEW deployment."
               }
             },
             "registryServer": {
@@ -363,14 +508,14 @@
               "type": "string",
               "defaultValue": "",
               "metadata": {
-                "description": "Private registry username. Only needed when registryServer is set."
+                "description": "Private registry username. Only with registryPassword; leave both empty to pull by identity (grant AcrPull to the deployment identity)."
               }
             },
             "registryPassword": {
               "type": "securestring",
               "defaultValue": "",
               "metadata": {
-                "description": "Private registry password / token. Only needed when registryServer is set."
+                "description": "Private registry password / token. Leave empty to pull by managed identity (AcrPull), which keeps no registry secret."
               }
             },
             "initImage": {
@@ -394,18 +539,25 @@
                 "description": "Memory for the Platform container (e.g. 4Gi). Must pair with cpuCores."
               }
             },
-            "slotCpuCores": {
+            "computeCpuCores": {
               "type": "string",
               "defaultValue": "2.0",
               "metadata": {
-                "description": "vCPU for each compute slot container (Consumption: 0.25-4)."
+                "description": "vCPU for each worker replica (Consumption: 0.25-4)."
               }
             },
-            "slotMemory": {
+            "computeMemory": {
               "type": "string",
               "defaultValue": "4Gi",
               "metadata": {
-                "description": "Memory for each compute slot container (e.g. 4Gi). Must pair with slotCpuCores."
+                "description": "Memory for each worker replica (e.g. 4Gi). Must pair with computeCpuCores."
+              }
+            },
+            "computeSpillMaxBytes": {
+              "type": "string",
+              "defaultValue": "5368709120",
+              "metadata": {
+                "description": "Most bytes the queries of one worker replica may spill to its disk together (DELTA_FORGE_SPILL_MAX_BYTES). A Consumption replica above 1 vCPU has 8 GiB of disk for everything; the default, 5 GiB, leaves room for the image and logs, because a replica whose disk fills is restarted and every query on it ends."
               }
             },
             "adminEmail": {
@@ -426,7 +578,7 @@
               "type": "securestring",
               "defaultValue": "",
               "metadata": {
-                "description": "DeltaForge license key. Leave empty to auto-provision a Community license on first boot: the platform exchanges its managed-identity token with the DeltaForge console (subscription-attested), so a Marketplace buyer needs no pre-obtained key. Supply a key only to pin a purchased/higher tier."
+                "description": "DeltaForge license key, required when billing = license. Get a free Community license by registering at https://console.deltaforge.org, then paste the key here. Subscription auto-provisioning is intentionally NOT used: it captures no customer identity, so registration is required so the account is known. Empty when billing = marketplace."
               }
             },
             "consoleUrl": {
@@ -436,14 +588,54 @@
                 "description": "DeltaForge console (license service) base URL used for subscription-attested auto-provisioning when no licenseKey is supplied."
               }
             },
+            "billing": {
+              "type": "string",
+              "defaultValue": "license",
+              "allowedValues": [
+                "license",
+                "marketplace"
+              ],
+              "metadata": {
+                "description": "How the deployment is paid for: license (a DeltaForge license key, licenseKey) or marketplace (an Azure Marketplace managed application plan bills the DFCU it uses; no key, no contact with the DeltaForge console)."
+              }
+            },
+            "marketplacePlanId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "The Azure Marketplace plan id the usage is reported under (billing = marketplace)."
+              }
+            },
+            "marketplaceDimension": {
+              "type": "string",
+              "defaultValue": "dfcu",
+              "metadata": {
+                "description": "The plan's metered dimension id; one unit is one DFCU (billing = marketplace)."
+              }
+            },
+            "marketplaceMaxDfcuPerDay": {
+              "type": "int",
+              "defaultValue": 0,
+              "minValue": 0,
+              "maxValue": 999999999,
+              "metadata": {
+                "description": "DFCU the deployment may use per day, a spending cap; 0 for none (billing = marketplace)."
+              }
+            },
             "adminPassword": {
               "type": "securestring"
             },
             "engineerPassword": {
-              "type": "securestring"
+              "type": "securestring",
+              "metadata": {
+                "description": "Password of the seeded engineer account. On a second apply, pass the value Key Vault holds as deltaforge-engineer-password."
+              }
             },
             "pgAdminPassword": {
-              "type": "securestring"
+              "type": "securestring",
+              "metadata": {
+                "description": "PostgreSQL administrator password. On a second apply, pass the value Key Vault holds as deltaforge-postgres-password."
+              }
             },
             "pgAdminUser": {
               "type": "string",
@@ -479,6 +671,15 @@
                 "description": "Premium NFS file share size (GiB) for /data. Premium minimum is 100."
               }
             },
+            "mailProvider": {
+              "type": "string",
+              "defaultValue": "none",
+              "allowedValues": [
+                "none",
+                "smtp",
+                "msgraph"
+              ]
+            },
             "smtpHost": {
               "type": "string",
               "defaultValue": ""
@@ -507,22 +708,62 @@
               "type": "bool",
               "defaultValue": true
             },
-            "scalingCredentialRef": {
+            "msgraphTenantId": {
+              "type": "string",
+              "defaultValue": ""
+            },
+            "msgraphClientId": {
+              "type": "string",
+              "defaultValue": ""
+            },
+            "msgraphClientSecret": {
+              "type": "securestring",
+              "defaultValue": ""
+            },
+            "entraSsoClientId": {
               "type": "string",
               "defaultValue": "",
               "metadata": {
-                "description": "Vault entry id holding the Azure service-principal credential the provisioner uses to flip slot minReplicas via ARM. Empty at deploy time: the operator creates the SP + vault entry post-deploy (see README-slot-pool.md) and re-applies. Wired into DELTA_FORGE_SCALING_CREDENTIAL_REF."
+                "description": "Application (client) id of the Entra app registration people sign in with. Empty: password sign-in only."
+              }
+            },
+            "entraSsoTenantId": {
+              "type": "string",
+              "defaultValue": "[tenant().tenantId]",
+              "metadata": {
+                "description": "The tenant people sign in from; the subscription's own tenant by default."
+              }
+            },
+            "entraSsoClientSecret": {
+              "type": "securestring",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Client secret of that app registration, kept in the system Key Vault."
+              }
+            },
+            "entraSsoAllowedTenants": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Further Entra tenant ids allowed to sign in, comma separated (the registration must then be multi-tenant)."
+              }
+            },
+            "entraSsoDefaultRole": {
+              "type": "string",
+              "defaultValue": "DATA_ANALYST",
+              "metadata": {
+                "description": "Role a person with no role yet receives at sign-in when no rule matches: DATA_ANALYST, DATA_ENGINEER, SECURITYADMIN, ACCOUNTADMIN or a role you created."
+              }
+            },
+            "entraSsoGroupMap": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Claim-to-role rules, most privileged first, e.g. '<group id> => ACCOUNTADMIN; roles/equals:DeltaForge.Engineer => DATA_ENGINEER'. Empty: everyone starts with the default role."
               }
             }
           },
           "variables": {
-            "copy": [
-              {
-                "name": "slotNames",
-                "count": "[length(range(0, parameters('slotCount')))]",
-                "input": "[format('{0}-compute-{1}', parameters('namePrefix'), add(range(0, parameters('slotCount'))[copyIndex('slotNames')], 1))]"
-              }
-            ],
             "suffix": "[uniqueString(resourceGroup().id)]",
             "instance": "[toLower(replace(replace(resourceGroup().name, 'deltaforge-', 'df'), '-', ''))]",
             "uniq": "[substring(variables('suffix'), 0, 6)]",
@@ -540,15 +781,35 @@
             "blobContainerName": "deltatables",
             "databaseName": "deltaforge",
             "pgFqdn": "[format('{0}.postgres.database.azure.com', variables('pgServerName'))]",
-            "dbDsn": "[format('postgres://{0}:{1}@{2}:5432/{3}?sslmode=require', parameters('pgAdminUser'), parameters('pgAdminPassword'), variables('pgFqdn'), variables('databaseName'))]",
+            "entraCatalog": "[equals(parameters('catalogAuth'), 'entra')]",
+            "dbDsn": "[if(variables('entraCatalog'), format('postgres://{0}@{1}:5432/{2}?sslmode=require', variables('deploymentIdentityName'), variables('pgFqdn'), variables('databaseName')), format('postgres://{0}:{1}@{2}:5432/{3}?sslmode=require', parameters('pgAdminUser'), parameters('pgAdminPassword'), variables('pgFqdn'), variables('databaseName')))]",
+            "registryByIdentity": "[and(not(empty(parameters('registryServer'))), empty(parameters('registryPassword')))]",
+            "deploymentIdentityName": "[format('{0}-deployment', parameters('namePrefix'))]",
+            "computeIdentityName": "[format('{0}-compute', parameters('namePrefix'))]",
+            "computeDrainSecs": 270,
+            "computeTerminationGraceSecs": 300,
             "blobZoneRoot": "[format('abfss://{0}@{1}.dfs.{2}', variables('blobContainerName'), variables('blobStorageName'), environment().suffixes.storage)]",
-            "smtpConfigured": "[not(empty(parameters('smtpHost')))]",
+            "smtpConfigured": "[and(not(equals(parameters('mailProvider'), 'msgraph')), not(empty(parameters('smtpHost'))))]",
+            "msgraphConfigured": "[and(and(and(equals(parameters('mailProvider'), 'msgraph'), not(empty(parameters('msgraphTenantId')))), not(empty(parameters('msgraphClientId')))), not(empty(parameters('msgraphClientSecret'))))]",
+            "entraSsoConfigured": "[not(empty(parameters('entraSsoClientId')))]",
+            "entraUsesSecret": "[and(variables('entraSsoConfigured'), not(empty(parameters('entraSsoClientSecret'))))]",
             "roleBlobContributor": "ba92f5b4-2d11-453d-a403-e96b0029c9fe",
             "roleKvSecretsOfficer": "b86a8fe4-44ce-4948-aee5-eccb2c155cd7",
-            "roleContributor": "b24988ac-6180-42a0-ab88-20f7382dd24c",
+            "roleKvSecretsUser": "4633458b-17de-408a-b874-0445c86b69e6",
+            "roleReader": "acdd72a7-3385-48ef-bd42-f606fba81ae7",
+            "marketplaceBilled": "[equals(parameters('billing'), 'marketplace')]",
+            "billingEnv": "[if(variables('marketplaceBilled'), createArray(createObject('name', 'DELTA_FORGE_BILLING', 'value', 'marketplace'), createObject('name', 'DELTA_FORGE_MARKETPLACE_PLAN_ID', 'value', parameters('marketplacePlanId')), createObject('name', 'DELTA_FORGE_MARKETPLACE_DIMENSION', 'value', parameters('marketplaceDimension')), createObject('name', 'DELTA_FORGE_MARKETPLACE_MAX_DFCU_PER_DAY', 'value', string(parameters('marketplaceMaxDfcuPerDay')))), createArray())]",
             "cpApiPort": 3000,
             "ingressPort": 3031,
-            "guiAppName": "[parameters('namePrefix')]"
+            "guiAppName": "[parameters('namePrefix')]",
+            "computeAppName": "[format('{0}-compute', parameters('namePrefix'))]",
+            "appRegistries": "[if(empty(parameters('registryServer')), createArray(), if(variables('registryByIdentity'), createArray(createObject('server', parameters('registryServer'), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')))), createArray(createObject('server', parameters('registryServer'), 'username', parameters('registryUsername'), 'passwordSecretRef', 'acr-password'))))]",
+            "appIdentity": {
+              "type": "SystemAssigned,UserAssigned",
+              "userAssignedIdentities": {
+                "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')))]": {}
+              }
+            }
           },
           "resources": [
             {
@@ -610,7 +871,32 @@
                 "backup": {
                   "backupRetentionDays": 7,
                   "geoRedundantBackup": "Disabled"
+                },
+                "authConfig": {
+                  "activeDirectoryAuth": "[if(variables('entraCatalog'), 'Enabled', 'Disabled')]",
+                  "passwordAuth": "Enabled",
+                  "tenantId": "[subscription().tenantId]"
                 }
+              }
+            },
+            {
+              "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+              "apiVersion": "2024-11-30",
+              "name": "[variables('deploymentIdentityName')]",
+              "location": "[parameters('location')]",
+              "tags": {
+                "deltaforge-tier": "[parameters('tier')]",
+                "deltaforge-role": "deployment-identity"
+              }
+            },
+            {
+              "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+              "apiVersion": "2024-11-30",
+              "name": "[variables('computeIdentityName')]",
+              "location": "[parameters('location')]",
+              "tags": {
+                "deltaforge-tier": "[parameters('tier')]",
+                "deltaforge-role": "compute-identity"
               }
             },
             {
@@ -663,7 +949,8 @@
               "properties": {
                 "minimumTlsVersion": "TLS1_2",
                 "allowBlobPublicAccess": false,
-                "isHnsEnabled": true
+                "isHnsEnabled": true,
+                "allowSharedKeyAccess": false
               }
             },
             {
@@ -810,6 +1097,80 @@
               ]
             },
             {
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2026-02-01",
+              "name": "[format('{0}/{1}', variables('keyVaultName'), 'deltaforge-db-url')]",
+              "properties": {
+                "value": "[variables('dbDsn')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+              ]
+            },
+            {
+              "condition": "[variables('smtpConfigured')]",
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2026-02-01",
+              "name": "[format('{0}/{1}', variables('keyVaultName'), 'deltaforge-smtp-password')]",
+              "properties": {
+                "value": "[parameters('smtpPassword')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+              ]
+            },
+            {
+              "condition": "[variables('msgraphConfigured')]",
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2026-02-01",
+              "name": "[format('{0}/{1}', variables('keyVaultName'), 'deltaforge-msgraph-client-secret')]",
+              "properties": {
+                "value": "[parameters('msgraphClientSecret')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+              ]
+            },
+            {
+              "condition": "[variables('entraUsesSecret')]",
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2026-02-01",
+              "name": "[format('{0}/{1}', variables('keyVaultName'), 'deltaforge-entra-sso-client-secret')]",
+              "properties": {
+                "value": "[parameters('entraSsoClientSecret')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+              ]
+            },
+            {
+              "condition": "[and(not(empty(parameters('registryServer'))), not(empty(parameters('registryPassword'))))]",
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2026-02-01",
+              "name": "[format('{0}/{1}', variables('keyVaultName'), 'deltaforge-registry-password')]",
+              "properties": {
+                "value": "[parameters('registryPassword')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')), variables('roleKvSecretsUser'))]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')), '2024-11-30').principalId]",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roleKvSecretsUser'))]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName'))]",
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+              ]
+            },
+            {
               "type": "Microsoft.OperationalInsights/workspaces",
               "apiVersion": "2026-03-01",
               "name": "[variables('logWorkspaceName')]",
@@ -875,9 +1236,7 @@
                 "deltaforge-tier": "[parameters('tier')]",
                 "deltaforge-role": "server"
               },
-              "identity": {
-                "type": "SystemAssigned"
-              },
+              "identity": "[variables('appIdentity')]",
               "properties": {
                 "managedEnvironmentId": "[resourceId('Microsoft.App/managedEnvironments', variables('envName'))]",
                 "workloadProfileName": "Consumption",
@@ -895,8 +1254,8 @@
                       }
                     ]
                   },
-                  "registries": "[if(empty(parameters('registryServer')), createArray(), createArray(createObject('server', parameters('registryServer'), 'username', parameters('registryUsername'), 'passwordSecretRef', 'acr-password')))]",
-                  "secrets": "[concat(if(empty(parameters('registryServer')), createArray(), createArray(createObject('name', 'acr-password', 'value', parameters('registryPassword')))), createArray(createObject('name', 'db-url', 'value', variables('dbDsn')), createObject('name', 'admin-password', 'value', parameters('adminPassword')), createObject('name', 'engineer-password', 'value', parameters('engineerPassword')), createObject('name', 'compute-node-secret', 'value', parameters('computeNodeSecret'))), if(empty(parameters('licenseKey')), createArray(), createArray(createObject('name', 'license-key', 'value', parameters('licenseKey')))), if(variables('smtpConfigured'), createArray(createObject('name', 'smtp-password', 'value', parameters('smtpPassword'))), createArray()))]"
+                  "registries": "[variables('appRegistries')]",
+                  "secrets": "[concat(if(and(not(empty(parameters('registryServer'))), not(empty(parameters('registryPassword')))), createArray(createObject('name', 'acr-password', 'keyVaultUrl', if(and(not(empty(parameters('registryServer'))), not(empty(parameters('registryPassword')))), reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-registry-password'), '2026-02-01').secretUri, ''), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')))), createArray()), createArray(createObject('name', 'db-url', 'keyVaultUrl', reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-db-url'), '2026-02-01').secretUri, 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName'))), createObject('name', 'admin-password', 'keyVaultUrl', reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-admin-password'), '2026-02-01').secretUri, 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName'))), createObject('name', 'engineer-password', 'keyVaultUrl', reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-engineer-password'), '2026-02-01').secretUri, 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')))), if(empty(parameters('licenseKey')), createArray(), createArray(createObject('name', 'license-key', 'keyVaultUrl', reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-license-key'), '2026-02-01').secretUri, 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName'))))), if(variables('smtpConfigured'), createArray(createObject('name', 'smtp-password', 'keyVaultUrl', if(variables('smtpConfigured'), reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-smtp-password'), '2026-02-01').secretUri, ''), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')))), createArray()), if(variables('msgraphConfigured'), createArray(createObject('name', 'msgraph-client-secret', 'keyVaultUrl', if(variables('msgraphConfigured'), reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-msgraph-client-secret'), '2026-02-01').secretUri, ''), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')))), createArray()), if(variables('entraUsesSecret'), createArray(createObject('name', 'entra-sso-client-secret', 'keyVaultUrl', if(variables('entraUsesSecret'), reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-entra-sso-client-secret'), '2026-02-01').secretUri, ''), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')))), createArray()))]"
                 },
                 "template": {
                   "initContainers": [
@@ -928,7 +1287,7 @@
                         "cpu": "[json(parameters('cpuCores'))]",
                         "memory": "[parameters('memory')]"
                       },
-                      "env": "[concat(createArray(createObject('name', 'DELTA_FORGE_DB_URL', 'secretRef', 'db-url'), createObject('name', 'DELTA_FORGE_NODE_SECRET', 'secretRef', 'compute-node-secret'), createObject('name', 'DELTA_FORGE_ADMIN_PASSWORD', 'secretRef', 'admin-password'), createObject('name', 'DELTA_FORGE_ENGINEER_PASSWORD', 'secretRef', 'engineer-password'), createObject('name', 'DELTA_FORGE_ADMIN_EMAIL', 'value', parameters('adminEmail')), createObject('name', 'DELTA_FORGE_ENGINEER_EMAIL', 'value', parameters('engineerEmail')), createObject('name', 'DELTA_FORGE_ACTIVATE_ON_BOOT', 'value', '1'), createObject('name', 'DELTA_FORGE_SKIP_INSTANCE_LOCK', 'value', '1'), createObject('name', 'DELTA_FORGE_PUBLIC_URL', 'value', format('https://{0}', format('{0}.{1}', variables('serverAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain))), createObject('name', 'AZURE_STORAGE_ACCOUNT_NAME', 'value', variables('blobStorageName')), createObject('name', 'DELTA_FORGE_DEFAULT_STORAGE_ROOT', 'value', variables('blobZoneRoot')), createObject('name', 'DELTA_FORGE_SEED_STORAGE_ACCOUNT', 'value', variables('blobStorageName')), createObject('name', 'DELTA_FORGE_SEED_STORAGE_CONTAINER', 'value', variables('blobContainerName')), createObject('name', 'DELTA_FORGE_SEED_DATASOURCES_KV', 'value', variables('dsKeyVaultName')), createObject('name', 'DELTA_FORGE_SEED_CREDENTIAL_STORAGE', 'value', 'azsp'), createObject('name', 'DELTA_FORGE_SEED_CONNECTION', 'value', 'azure_backend'), createObject('name', 'DELTA_FORGE_SEED_ZONE', 'value', 'az'), createObject('name', 'AZURE_KEY_VAULT_URL', 'value', format('https://{0}{1}', variables('keyVaultName'), environment().suffixes.keyvaultDns)), createObject('name', 'DELTA_FORGE_SCALING_BACKEND', 'value', 'azure'), createObject('name', 'DELTA_FORGE_SCALING_SUBSCRIPTION_ID', 'value', subscription().subscriptionId), createObject('name', 'DELTA_FORGE_SCALING_RESOURCE_GROUP', 'value', resourceGroup().name), createObject('name', 'DELTA_FORGE_SCALING_MIN_NODES', 'value', '1'), createObject('name', 'DELTA_FORGE_SCALING_MAX_NODES', 'value', string(parameters('slotCount'))), createObject('name', 'DELTA_FORGE_SCALING_CREDENTIAL_REF', 'value', parameters('scalingCredentialRef')), createObject('name', 'DELTA_FORGE_CLOUD', 'value', 'azure'), createObject('name', 'DELTA_FORGE_CONSOLE_URL', 'value', parameters('consoleUrl')), createObject('name', 'DELTA_FORGE_AZURE_TENANT_ID', 'value', subscription().tenantId)), if(empty(parameters('licenseKey')), createArray(), createArray(createObject('name', 'DELTA_FORGE_LICENSE_KEY', 'secretRef', 'license-key'))), if(variables('smtpConfigured'), createArray(createObject('name', 'DELTA_FORGE_MAIL_PROVIDER', 'value', 'smtp'), createObject('name', 'DELTA_FORGE_MAIL_FROM', 'value', if(empty(parameters('mailFrom')), parameters('smtpUsername'), parameters('mailFrom'))), createObject('name', 'DELTA_FORGE_MAIL_FROM_NAME', 'value', parameters('mailFromName')), createObject('name', 'DELTA_FORGE_SMTP_HOST', 'value', parameters('smtpHost')), createObject('name', 'DELTA_FORGE_SMTP_PORT', 'value', string(parameters('smtpPort'))), createObject('name', 'DELTA_FORGE_SMTP_USERNAME', 'value', parameters('smtpUsername')), createObject('name', 'DELTA_FORGE_SMTP_STARTTLS', 'value', if(parameters('smtpStartTls'), 'true', 'false')), createObject('name', 'DELTA_FORGE_SMTP_PASSWORD', 'secretRef', 'smtp-password')), createArray()))]",
+                      "env": "[concat(createArray(createObject('name', 'DELTA_FORGE_DB_URL', 'secretRef', 'db-url'), createObject('name', 'DELTA_FORGE_ADMIN_PASSWORD', 'secretRef', 'admin-password'), createObject('name', 'DELTA_FORGE_ENGINEER_PASSWORD', 'secretRef', 'engineer-password'), createObject('name', 'DELTA_FORGE_ADMIN_EMAIL', 'value', parameters('adminEmail')), createObject('name', 'DELTA_FORGE_ENGINEER_EMAIL', 'value', parameters('engineerEmail')), createObject('name', 'DELTA_FORGE_ACTIVATE_ON_BOOT', 'value', '1'), createObject('name', 'DELTA_FORGE_SKIP_INSTANCE_LOCK', 'value', '1'), createObject('name', 'DELTA_FORGE_PUBLIC_URL', 'value', format('https://{0}', format('{0}.{1}', variables('serverAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain))), createObject('name', 'AZURE_STORAGE_ACCOUNT_NAME', 'value', variables('blobStorageName')), createObject('name', 'DELTA_FORGE_DEFAULT_STORAGE_ROOT', 'value', variables('blobZoneRoot')), createObject('name', 'DELTA_FORGE_SEED_STORAGE_ACCOUNT', 'value', variables('blobStorageName')), createObject('name', 'DELTA_FORGE_SEED_STORAGE_CONTAINER', 'value', variables('blobContainerName')), createObject('name', 'DELTA_FORGE_SEED_DATASOURCES_KV', 'value', variables('dsKeyVaultName')), createObject('name', 'DELTA_FORGE_SEED_CREDENTIAL_STORAGE', 'value', 'azsp'), createObject('name', 'DELTA_FORGE_SEED_CONNECTION', 'value', 'objectstore'), createObject('name', 'DELTA_FORGE_SEED_ZONE', 'value', 'objectstore'), createObject('name', 'AZURE_KEY_VAULT_URL', 'value', format('https://{0}{1}', variables('keyVaultName'), environment().suffixes.keyvaultDns)), createObject('name', 'DELTA_FORGE_SECRET_STORE', 'value', format('keyvault:https://{0}{1}', variables('keyVaultName'), environment().suffixes.keyvaultDns)), createObject('name', 'DELTA_FORGE_NODE_SECRETS', 'value', format('keyvault:https://{0}{1}', variables('dsKeyVaultName'), environment().suffixes.keyvaultDns)), createObject('name', 'DELTA_FORGE_SCALING_BACKEND', 'value', 'platform'), createObject('name', 'DELTA_FORGE_SCALING_MIN_NODES', 'value', string(parameters('computeMinReplicas'))), createObject('name', 'DELTA_FORGE_SCALING_MAX_NODES', 'value', string(parameters('maxComputeNodes'))), createObject('name', 'DELTA_FORGE_POOL_IDENTITIES', 'value', string(createObject('default', createArray(format('azure:{0}', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('computeIdentityName')), '2024-11-30').principalId))))), createObject('name', 'DELTA_FORGE_AZURE_SUBSCRIPTION_ID', 'value', subscription().subscriptionId), createObject('name', 'DELTA_FORGE_AZURE_RESOURCE_GROUP', 'value', resourceGroup().name), createObject('name', 'DELTA_FORGE_CLOUD', 'value', 'azure'), createObject('name', 'DELTA_FORGE_CONSOLE_URL', 'value', parameters('consoleUrl')), createObject('name', 'DELTA_FORGE_AZURE_TENANT_ID', 'value', subscription().tenantId), createObject('name', 'DELTA_FORGE_IDENTITY_AZURE_TENANT', 'value', subscription().tenantId)), if(variables('entraCatalog'), createArray(createObject('name', 'DELTA_FORGE_DB_AUTH', 'value', 'entra'), createObject('name', 'DELTA_FORGE_DB_AUTH_CLIENT_ID', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')), '2024-11-30').clientId)), createArray()), variables('billingEnv'), if(empty(parameters('licenseKey')), createArray(), createArray(createObject('name', 'DELTA_FORGE_LICENSE_KEY', 'secretRef', 'license-key'))), if(variables('smtpConfigured'), createArray(createObject('name', 'DELTA_FORGE_MAIL_PROVIDER', 'value', 'smtp'), createObject('name', 'DELTA_FORGE_MAIL_FROM', 'value', if(empty(parameters('mailFrom')), parameters('smtpUsername'), parameters('mailFrom'))), createObject('name', 'DELTA_FORGE_MAIL_FROM_NAME', 'value', parameters('mailFromName')), createObject('name', 'DELTA_FORGE_SMTP_HOST', 'value', parameters('smtpHost')), createObject('name', 'DELTA_FORGE_SMTP_PORT', 'value', string(parameters('smtpPort'))), createObject('name', 'DELTA_FORGE_SMTP_USERNAME', 'value', parameters('smtpUsername')), createObject('name', 'DELTA_FORGE_SMTP_STARTTLS', 'value', if(parameters('smtpStartTls'), 'true', 'false')), createObject('name', 'DELTA_FORGE_SMTP_PASSWORD', 'secretRef', 'smtp-password')), createArray()), if(variables('msgraphConfigured'), createArray(createObject('name', 'DELTA_FORGE_MAIL_PROVIDER', 'value', 'msgraph'), createObject('name', 'DELTA_FORGE_MAIL_FROM', 'value', parameters('mailFrom')), createObject('name', 'DELTA_FORGE_MAIL_FROM_NAME', 'value', parameters('mailFromName')), createObject('name', 'DELTA_FORGE_MSGRAPH_TENANT_ID', 'value', parameters('msgraphTenantId')), createObject('name', 'DELTA_FORGE_MSGRAPH_CLIENT_ID', 'value', parameters('msgraphClientId')), createObject('name', 'DELTA_FORGE_MSGRAPH_CLIENT_SECRET', 'secretRef', 'msgraph-client-secret')), createArray()), concat(if(parameters('deployClients'), createArray(createObject('name', 'DELTAFORGE_WEB_GUI_URL', 'value', format('https://{0}', format('{0}.{1}', variables('guiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain)))), createArray()), if(variables('entraSsoConfigured'), concat(createArray(createObject('name', 'DELTA_FORGE_SSO_ENTRA_CLIENT_ID', 'value', parameters('entraSsoClientId')), createObject('name', 'DELTA_FORGE_SSO_ENTRA_TENANT_ID', 'value', parameters('entraSsoTenantId')), createObject('name', 'DELTA_FORGE_SSO_ENTRA_ALLOWED_TENANTS', 'value', parameters('entraSsoAllowedTenants')), createObject('name', 'DELTA_FORGE_SSO_ENTRA_DEFAULT_ROLE', 'value', parameters('entraSsoDefaultRole')), createObject('name', 'DELTA_FORGE_SSO_ENTRA_GROUP_MAP', 'value', parameters('entraSsoGroupMap'))), if(variables('entraUsesSecret'), createArray(createObject('name', 'DELTA_FORGE_SSO_ENTRA_CLIENT_SECRET', 'secretRef', 'entra-sso-client-secret')), createArray())), createArray())))]",
                       "volumeMounts": [
                         {
                           "volumeName": "data",
@@ -951,9 +1310,21 @@
                 }
               },
               "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('computeIdentityName'))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName'))]",
+                "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')), variables('roleKvSecretsUser')))]",
                 "[resourceId('Microsoft.App/managedEnvironments', variables('envName'))]",
                 "[resourceId('Microsoft.App/managedEnvironments/storages', variables('envName'), variables('envStorageName'))]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-admin-password')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-db-url')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-engineer-password')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-entra-sso-client-secret')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-license-key')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-msgraph-client-secret')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-registry-password')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-smtp-password')]",
                 "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers/databases', variables('pgServerName'), variables('databaseName'))]",
+                "[resourceId('Microsoft.Resources/deployments', 'df-pg-entra-admin')]",
                 "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers/configurations', variables('pgServerName'), 'azure.extensions')]",
                 "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers/firewallRules', variables('pgServerName'), 'AllowAzureServices')]",
                 "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', variables('blobStorageName'), 'default', variables('blobContainerName'))]"
@@ -969,9 +1340,7 @@
                 "deltaforge-tier": "[parameters('tier')]",
                 "deltaforge-role": "gui"
               },
-              "identity": {
-                "type": "SystemAssigned"
-              },
+              "identity": "[variables('appIdentity')]",
               "properties": {
                 "managedEnvironmentId": "[resourceId('Microsoft.App/managedEnvironments', variables('envName'))]",
                 "workloadProfileName": "Consumption",
@@ -989,8 +1358,8 @@
                       }
                     ]
                   },
-                  "registries": "[if(empty(parameters('registryServer')), createArray(), createArray(createObject('server', parameters('registryServer'), 'username', parameters('registryUsername'), 'passwordSecretRef', 'acr-password')))]",
-                  "secrets": "[concat(if(empty(parameters('registryServer')), createArray(), createArray(createObject('name', 'acr-password', 'value', parameters('registryPassword')))), createArray(createObject('name', 'db-url', 'value', variables('dbDsn')), createObject('name', 'admin-password', 'value', parameters('adminPassword')), createObject('name', 'engineer-password', 'value', parameters('engineerPassword'))), if(empty(parameters('licenseKey')), createArray(), createArray(createObject('name', 'license-key', 'value', parameters('licenseKey')))), if(variables('smtpConfigured'), createArray(createObject('name', 'smtp-password', 'value', parameters('smtpPassword'))), createArray()))]"
+                  "registries": "[variables('appRegistries')]",
+                  "secrets": "[concat(if(and(not(empty(parameters('registryServer'))), not(empty(parameters('registryPassword')))), createArray(createObject('name', 'acr-password', 'keyVaultUrl', if(and(not(empty(parameters('registryServer'))), not(empty(parameters('registryPassword')))), reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-registry-password'), '2026-02-01').secretUri, ''), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')))), createArray()), createArray(createObject('name', 'db-url', 'keyVaultUrl', reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-db-url'), '2026-02-01').secretUri, 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName'))), createObject('name', 'admin-password', 'keyVaultUrl', reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-admin-password'), '2026-02-01').secretUri, 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName'))), createObject('name', 'engineer-password', 'keyVaultUrl', reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-engineer-password'), '2026-02-01').secretUri, 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')))), if(empty(parameters('licenseKey')), createArray(), createArray(createObject('name', 'license-key', 'keyVaultUrl', reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-license-key'), '2026-02-01').secretUri, 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName'))))), if(variables('smtpConfigured'), createArray(createObject('name', 'smtp-password', 'keyVaultUrl', if(variables('smtpConfigured'), reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-smtp-password'), '2026-02-01').secretUri, ''), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')))), createArray()), if(variables('msgraphConfigured'), createArray(createObject('name', 'msgraph-client-secret', 'keyVaultUrl', if(variables('msgraphConfigured'), reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-msgraph-client-secret'), '2026-02-01').secretUri, ''), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')))), createArray()))]"
                 },
                 "template": {
                   "containers": [
@@ -1001,7 +1370,7 @@
                         "cpu": "[json(parameters('cpuCores'))]",
                         "memory": "[parameters('memory')]"
                       },
-                      "env": "[concat(createArray(createObject('name', 'DELTA_FORGE_DB_URL', 'secretRef', 'db-url'), createObject('name', 'DELTA_FORGE_ADMIN_PASSWORD', 'secretRef', 'admin-password'), createObject('name', 'DELTA_FORGE_ENGINEER_PASSWORD', 'secretRef', 'engineer-password'), createObject('name', 'DELTA_FORGE_ADMIN_EMAIL', 'value', parameters('adminEmail')), createObject('name', 'DELTA_FORGE_ENGINEER_EMAIL', 'value', parameters('engineerEmail')), createObject('name', 'DELTA_FORGE_PASSIVE_CONTROL_PLANE', 'value', '1'), createObject('name', 'DELTA_FORGE_ACTIVATE_ON_BOOT', 'value', '0'), createObject('name', 'DELTA_FORGE_COMPUTE_AUTOSPAWN', 'value', '0'), createObject('name', 'DELTA_FORGE_PUBLIC_URL', 'value', format('https://{0}', format('{0}.{1}', variables('guiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain))), createObject('name', 'DELTA_FORGE_CONTROL_PLANE_URL', 'value', format('https://{0}/api/v1', format('{0}.{1}', variables('serverAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain))), createObject('name', 'AZURE_STORAGE_ACCOUNT_NAME', 'value', variables('blobStorageName')), createObject('name', 'DELTA_FORGE_DEFAULT_STORAGE_ROOT', 'value', variables('blobZoneRoot')), createObject('name', 'AZURE_KEY_VAULT_URL', 'value', format('https://{0}{1}', variables('keyVaultName'), environment().suffixes.keyvaultDns))), if(empty(parameters('licenseKey')), createArray(), createArray(createObject('name', 'DELTA_FORGE_LICENSE_KEY', 'secretRef', 'license-key'))), if(variables('smtpConfigured'), createArray(createObject('name', 'DELTA_FORGE_MAIL_PROVIDER', 'value', 'smtp'), createObject('name', 'DELTA_FORGE_MAIL_FROM', 'value', if(empty(parameters('mailFrom')), parameters('smtpUsername'), parameters('mailFrom'))), createObject('name', 'DELTA_FORGE_MAIL_FROM_NAME', 'value', parameters('mailFromName')), createObject('name', 'DELTA_FORGE_SMTP_HOST', 'value', parameters('smtpHost')), createObject('name', 'DELTA_FORGE_SMTP_PORT', 'value', string(parameters('smtpPort'))), createObject('name', 'DELTA_FORGE_SMTP_USERNAME', 'value', parameters('smtpUsername')), createObject('name', 'DELTA_FORGE_SMTP_STARTTLS', 'value', if(parameters('smtpStartTls'), 'true', 'false')), createObject('name', 'DELTA_FORGE_SMTP_PASSWORD', 'secretRef', 'smtp-password')), createArray()))]"
+                      "env": "[concat(createArray(createObject('name', 'DELTA_FORGE_DB_URL', 'secretRef', 'db-url'), createObject('name', 'DELTA_FORGE_ADMIN_PASSWORD', 'secretRef', 'admin-password'), createObject('name', 'DELTA_FORGE_ENGINEER_PASSWORD', 'secretRef', 'engineer-password'), createObject('name', 'DELTA_FORGE_ADMIN_EMAIL', 'value', parameters('adminEmail')), createObject('name', 'DELTA_FORGE_ENGINEER_EMAIL', 'value', parameters('engineerEmail')), createObject('name', 'DELTA_FORGE_PASSIVE_CONTROL_PLANE', 'value', '1'), createObject('name', 'DELTA_FORGE_ACTIVATE_ON_BOOT', 'value', '0'), createObject('name', 'DELTA_FORGE_COMPUTE_AUTOSPAWN', 'value', '0'), createObject('name', 'DELTA_FORGE_PUBLIC_URL', 'value', format('https://{0}', format('{0}.{1}', variables('guiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain))), createObject('name', 'DELTA_FORGE_CONTROL_PLANE_URL', 'value', format('https://{0}/api/v1', format('{0}.{1}', variables('serverAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain))), createObject('name', 'AZURE_STORAGE_ACCOUNT_NAME', 'value', variables('blobStorageName')), createObject('name', 'DELTA_FORGE_DEFAULT_STORAGE_ROOT', 'value', variables('blobZoneRoot')), createObject('name', 'AZURE_KEY_VAULT_URL', 'value', format('https://{0}{1}', variables('keyVaultName'), environment().suffixes.keyvaultDns)), createObject('name', 'DELTA_FORGE_SECRET_STORE', 'value', format('keyvault:https://{0}{1}', variables('keyVaultName'), environment().suffixes.keyvaultDns)), createObject('name', 'DELTA_FORGE_NODE_SECRETS', 'value', format('keyvault:https://{0}{1}', variables('dsKeyVaultName'), environment().suffixes.keyvaultDns))), if(variables('entraCatalog'), createArray(createObject('name', 'DELTA_FORGE_DB_AUTH', 'value', 'entra'), createObject('name', 'DELTA_FORGE_DB_AUTH_CLIENT_ID', 'value', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')), '2024-11-30').clientId)), createArray()), variables('billingEnv'), if(empty(parameters('licenseKey')), createArray(), createArray(createObject('name', 'DELTA_FORGE_LICENSE_KEY', 'secretRef', 'license-key'))), if(variables('smtpConfigured'), createArray(createObject('name', 'DELTA_FORGE_MAIL_PROVIDER', 'value', 'smtp'), createObject('name', 'DELTA_FORGE_MAIL_FROM', 'value', if(empty(parameters('mailFrom')), parameters('smtpUsername'), parameters('mailFrom'))), createObject('name', 'DELTA_FORGE_MAIL_FROM_NAME', 'value', parameters('mailFromName')), createObject('name', 'DELTA_FORGE_SMTP_HOST', 'value', parameters('smtpHost')), createObject('name', 'DELTA_FORGE_SMTP_PORT', 'value', string(parameters('smtpPort'))), createObject('name', 'DELTA_FORGE_SMTP_USERNAME', 'value', parameters('smtpUsername')), createObject('name', 'DELTA_FORGE_SMTP_STARTTLS', 'value', if(parameters('smtpStartTls'), 'true', 'false')), createObject('name', 'DELTA_FORGE_SMTP_PASSWORD', 'secretRef', 'smtp-password')), createArray()), if(variables('msgraphConfigured'), createArray(createObject('name', 'DELTA_FORGE_MAIL_PROVIDER', 'value', 'msgraph'), createObject('name', 'DELTA_FORGE_MAIL_FROM', 'value', parameters('mailFrom')), createObject('name', 'DELTA_FORGE_MAIL_FROM_NAME', 'value', parameters('mailFromName')), createObject('name', 'DELTA_FORGE_MSGRAPH_TENANT_ID', 'value', parameters('msgraphTenantId')), createObject('name', 'DELTA_FORGE_MSGRAPH_CLIENT_ID', 'value', parameters('msgraphClientId')), createObject('name', 'DELTA_FORGE_MSGRAPH_CLIENT_SECRET', 'secretRef', 'msgraph-client-secret')), createArray()))]"
                     }
                   ],
                   "scale": {
@@ -1012,69 +1381,79 @@
               },
               "dependsOn": [
                 "[resourceId('Microsoft.App/containerApps', variables('serverAppName'))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName'))]",
+                "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')), variables('roleKvSecretsUser')))]",
                 "[resourceId('Microsoft.App/managedEnvironments', variables('envName'))]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-admin-password')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-db-url')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-engineer-password')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-license-key')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-msgraph-client-secret')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-registry-password')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-smtp-password')]",
                 "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers/databases', variables('pgServerName'), variables('databaseName'))]",
                 "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers/configurations', variables('pgServerName'), 'azure.extensions')]"
               ]
             },
             {
-              "copy": {
-                "name": "slots",
-                "count": "[length(range(0, parameters('slotCount')))]"
-              },
               "condition": "[parameters('deployClients')]",
               "type": "Microsoft.App/containerApps",
               "apiVersion": "2026-01-01",
-              "name": "[variables('slotNames')[range(0, parameters('slotCount'))[copyIndex()]]]",
+              "name": "[variables('computeAppName')]",
               "location": "[parameters('location')]",
               "tags": {
                 "deltaforge-tier": "[parameters('tier')]",
-                "deltaforge-role": "compute-slot"
+                "deltaforge-role": "compute"
               },
               "identity": {
-                "type": "SystemAssigned"
+                "type": "UserAssigned",
+                "userAssignedIdentities": {
+                  "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('computeIdentityName')))]": {},
+                  "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')))]": {}
+                }
               },
               "properties": {
                 "managedEnvironmentId": "[resourceId('Microsoft.App/managedEnvironments', variables('envName'))]",
                 "workloadProfileName": "Consumption",
                 "configuration": {
                   "activeRevisionsMode": "Single",
-                  "ingress": {
-                    "external": true,
-                    "targetPort": "[variables('ingressPort')]",
-                    "transport": "auto",
-                    "allowInsecure": false,
-                    "traffic": [
-                      {
-                        "latestRevision": true,
-                        "weight": 100
-                      }
-                    ]
-                  },
-                  "registries": "[if(empty(parameters('registryServer')), createArray(), createArray(createObject('server', parameters('registryServer'), 'username', parameters('registryUsername'), 'passwordSecretRef', 'acr-password')))]",
-                  "secrets": "[concat(if(empty(parameters('registryServer')), createArray(), createArray(createObject('name', 'acr-password', 'value', parameters('registryPassword')))), createArray(createObject('name', 'node-secret', 'value', parameters('computeNodeSecret'))))]"
+                  "registries": "[variables('appRegistries')]",
+                  "secrets": "[concat(if(and(not(empty(parameters('registryServer'))), not(empty(parameters('registryPassword')))), createArray(createObject('name', 'acr-password', 'keyVaultUrl', if(and(not(empty(parameters('registryServer'))), not(empty(parameters('registryPassword')))), reference(resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-registry-password'), '2026-02-01').secretUri, ''), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')))), createArray()), if(empty(parameters('scaleTargetTokenSecretName')), createArray(), createArray(createObject('name', 'scale-target-token', 'keyVaultUrl', format('{0}secrets/{1}', reference(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), '2026-02-01').vaultUri, parameters('scaleTargetTokenSecretName')), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName'))))))]"
                 },
                 "template": {
+                  "terminationGracePeriodSeconds": "[variables('computeTerminationGraceSecs')]",
                   "containers": [
                     {
                       "name": "compute",
                       "image": "[parameters('computeImage')]",
                       "resources": {
-                        "cpu": "[json(parameters('slotCpuCores'))]",
-                        "memory": "[parameters('slotMemory')]"
+                        "cpu": "[json(parameters('computeCpuCores'))]",
+                        "memory": "[parameters('computeMemory')]"
                       },
                       "env": [
                         {
                           "name": "CONTROL_PLANE_URL",
-                          "value": "[format('https://{0}', format('{0}.{1}', variables('serverAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain))]"
+                          "value": "[format('{0}/api/v1', format('https://{0}', format('{0}.{1}', variables('serverAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain)))]"
                         },
                         {
-                          "name": "NODE_ID",
-                          "value": "[format('worker::{0}', variables('slotNames')[range(0, parameters('slotCount'))[copyIndex()]])]"
+                          "name": "DELTA_FORGE_POOL",
+                          "value": "default"
                         },
                         {
-                          "name": "NODE_SECRET",
-                          "secretRef": "node-secret"
+                          "name": "DELTA_FORGE_NODE_IDENTITY_PLATFORM",
+                          "value": "azure"
+                        },
+                        {
+                          "name": "AZURE_CLIENT_ID",
+                          "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('computeIdentityName')), '2024-11-30').clientId]"
+                        },
+                        {
+                          "name": "DELTA_FORGE_NODE_SECRETS",
+                          "value": "[format('keyvault:https://{0}{1}', variables('dsKeyVaultName'), environment().suffixes.keyvaultDns)]"
+                        },
+                        {
+                          "name": "DELTA_FORGE_DRAIN_SECS",
+                          "value": "[string(variables('computeDrainSecs'))]"
                         },
                         {
                           "name": "BIND_HOST",
@@ -1089,32 +1468,89 @@
                           "value": "/tmp"
                         },
                         {
-                          "name": "DELTA_FORGE_COMPUTE_NODE_HOST",
-                          "value": "[format('{0}.{1}', variables('slotNames')[range(0, parameters('slotCount'))[copyIndex()]], reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain)]"
-                        },
-                        {
-                          "name": "DELTA_FORGE_COMPUTE_NODE_PORT",
-                          "value": "443"
-                        },
-                        {
                           "name": "AZURE_STORAGE_ACCOUNT_NAME",
                           "value": "[variables('blobStorageName')]"
                         },
                         {
                           "name": "DELTA_FORGE_DEFAULT_STORAGE_ROOT",
                           "value": "[variables('blobZoneRoot')]"
+                        },
+                        {
+                          "name": "DELTA_FORGE_SPILL_DIR",
+                          "value": "/tmp/delta-forge-spill"
+                        },
+                        {
+                          "name": "DELTA_FORGE_SPILL_MAX_BYTES",
+                          "value": "[parameters('computeSpillMaxBytes')]"
+                        }
+                      ],
+                      "probes": [
+                        {
+                          "type": "Liveness",
+                          "httpGet": {
+                            "path": "/health",
+                            "port": "[variables('ingressPort')]"
+                          },
+                          "periodSeconds": 10,
+                          "failureThreshold": 3
+                        },
+                        {
+                          "type": "Startup",
+                          "httpGet": {
+                            "path": "/health",
+                            "port": "[variables('ingressPort')]"
+                          },
+                          "periodSeconds": 5,
+                          "failureThreshold": 24
                         }
                       ]
                     }
                   ],
                   "scale": {
-                    "minReplicas": "[if(equals(range(0, parameters('slotCount'))[copyIndex()], 0), 1, 0)]",
-                    "maxReplicas": 1
+                    "minReplicas": "[parameters('computeMinReplicas')]",
+                    "maxReplicas": "[if(empty(parameters('scaleTargetTokenSecretName')), max(parameters('computeMinReplicas'), 1), parameters('maxComputeNodes'))]",
+                    "cooldownPeriod": 60,
+                    "pollingInterval": 15,
+                    "rules": "[if(empty(parameters('scaleTargetTokenSecretName')), createArray(), createArray(createObject('name', 'replica-target', 'custom', createObject('type', 'metrics-api', 'metadata', createObject('url', format('{0}/api/v1/fleet/scale-target?pool=default', format('https://{0}', format('{0}.{1}', variables('serverAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain))), 'valueLocation', 'replicas', 'targetValue', '1', 'authMode', 'bearer'), 'auth', createArray(createObject('secretRef', 'scale-target-token', 'triggerParameter', 'token'))))))]"
                   }
                 }
               },
               "dependsOn": [
-                "[resourceId('Microsoft.App/managedEnvironments', variables('envName'))]"
+                "[resourceId('Microsoft.App/containerApps', variables('serverAppName'))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('computeIdentityName'))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName'))]",
+                "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')), variables('roleKvSecretsUser')))]",
+                "[resourceId('Microsoft.App/managedEnvironments', variables('envName'))]",
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'deltaforge-registry-password')]"
+              ]
+            },
+            {
+              "condition": "[variables('marketplaceBilled')]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "name": "[guid(resourceGroup().id, resourceId('Microsoft.App/containerApps', variables('serverAppName')), variables('roleReader'))]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.App/containerApps', variables('serverAppName')), '2026-01-01', 'full').identity.principalId]",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roleReader'))]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.App/containerApps', variables('serverAppName'))]"
+              ]
+            },
+            {
+              "condition": "[and(variables('marketplaceBilled'), parameters('deployClients'))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "name": "[guid(resourceGroup().id, resourceId('Microsoft.App/containerApps', variables('guiAppName')), variables('roleReader'))]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.App/containerApps', variables('guiAppName')), '2026-01-01', 'full').identity.principalId]",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roleReader'))]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.App/containerApps', variables('guiAppName'))]"
               ]
             },
             {
@@ -1133,45 +1569,33 @@
               ]
             },
             {
-              "copy": {
-                "name": "slotBlobRole",
-                "count": "[length(range(0, parameters('slotCount')))]"
-              },
-              "condition": "[parameters('deployClients')]",
               "type": "Microsoft.Authorization/roleAssignments",
               "apiVersion": "2022-04-01",
               "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('blobStorageName'))]",
-              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('blobStorageName')), resourceId('Microsoft.App/containerApps', variables('slotNames')[range(0, parameters('slotCount'))[range(0, parameters('slotCount'))[copyIndex()]]]), variables('roleBlobContributor'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('blobStorageName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('computeIdentityName')), variables('roleBlobContributor'))]",
               "properties": {
-                "principalId": "[reference(resourceId('Microsoft.App/containerApps', variables('slotNames')[range(0, parameters('slotCount'))[range(0, parameters('slotCount'))[copyIndex()]]]), '2026-01-01', 'full').identity.principalId]",
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('computeIdentityName')), '2024-11-30').principalId]",
                 "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roleBlobContributor'))]",
                 "principalType": "ServicePrincipal"
               },
               "dependsOn": [
                 "[resourceId('Microsoft.Storage/storageAccounts', variables('blobStorageName'))]",
-                "[resourceId('Microsoft.App/containerApps', variables('slotNames')[range(0, parameters('slotCount'))[range(0, parameters('slotCount'))[copyIndex()]]])]",
-                "[resourceId('Microsoft.App/containerApps', variables('slotNames')[range(0, parameters('slotCount'))[range(0, parameters('slotCount'))[copyIndex()]]])]"
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('computeIdentityName'))]"
               ]
             },
             {
-              "copy": {
-                "name": "slotDsKvRole",
-                "count": "[length(range(0, parameters('slotCount')))]"
-              },
-              "condition": "[parameters('deployClients')]",
               "type": "Microsoft.Authorization/roleAssignments",
               "apiVersion": "2022-04-01",
               "scope": "[resourceId('Microsoft.KeyVault/vaults', variables('dsKeyVaultName'))]",
-              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', variables('dsKeyVaultName')), resourceId('Microsoft.App/containerApps', variables('slotNames')[range(0, parameters('slotCount'))[range(0, parameters('slotCount'))[copyIndex()]]]), variables('roleKvSecretsOfficer'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', variables('dsKeyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('computeIdentityName')), variables('roleKvSecretsUser'))]",
               "properties": {
-                "principalId": "[reference(resourceId('Microsoft.App/containerApps', variables('slotNames')[range(0, parameters('slotCount'))[range(0, parameters('slotCount'))[copyIndex()]]]), '2026-01-01', 'full').identity.principalId]",
-                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roleKvSecretsOfficer'))]",
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('computeIdentityName')), '2024-11-30').principalId]",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roleKvSecretsUser'))]",
                 "principalType": "ServicePrincipal"
               },
               "dependsOn": [
-                "[resourceId('Microsoft.KeyVault/vaults', variables('dsKeyVaultName'))]",
-                "[resourceId('Microsoft.App/containerApps', variables('slotNames')[range(0, parameters('slotCount'))[range(0, parameters('slotCount'))[copyIndex()]]])]",
-                "[resourceId('Microsoft.App/containerApps', variables('slotNames')[range(0, parameters('slotCount'))[range(0, parameters('slotCount'))[copyIndex()]]])]"
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('computeIdentityName'))]",
+                "[resourceId('Microsoft.KeyVault/vaults', variables('dsKeyVaultName'))]"
               ]
             },
             {
@@ -1205,16 +1629,37 @@
               ]
             },
             {
+              "type": "Microsoft.Authorization/roleDefinitions",
+              "apiVersion": "2022-04-01",
+              "name": "[guid(resourceGroup().id, 'deltaforge-license-attestation')]",
+              "properties": {
+                "roleName": "[format('DeltaForge license attestation {0}', uniqueString(resourceGroup().id))]",
+                "description": "Reads the one resource group a DeltaForge deployment runs in.",
+                "type": "customRole",
+                "assignableScopes": [
+                  "[resourceGroup().id]"
+                ],
+                "permissions": [
+                  {
+                    "actions": [
+                      "Microsoft.Resources/subscriptions/resourceGroups/read"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
               "type": "Microsoft.Authorization/roleAssignments",
               "apiVersion": "2022-04-01",
-              "name": "[guid(resourceGroup().id, resourceId('Microsoft.App/containerApps', variables('serverAppName')), variables('roleContributor'))]",
+              "name": "[guid(resourceGroup().id, resourceId('Microsoft.App/containerApps', variables('serverAppName')), 'deltaforge-license-attestation')]",
               "properties": {
                 "principalId": "[reference(resourceId('Microsoft.App/containerApps', variables('serverAppName')), '2026-01-01', 'full').identity.principalId]",
-                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roleContributor'))]",
+                "roleDefinitionId": "[resourceId('Microsoft.Authorization/roleDefinitions', guid(resourceGroup().id, 'deltaforge-license-attestation'))]",
                 "principalType": "ServicePrincipal"
               },
               "dependsOn": [
-                "[resourceId('Microsoft.App/containerApps', variables('serverAppName'))]"
+                "[resourceId('Microsoft.App/containerApps', variables('serverAppName'))]",
+                "[resourceId('Microsoft.Authorization/roleDefinitions', guid(resourceGroup().id, 'deltaforge-license-attestation'))]"
               ]
             },
             {
@@ -1264,16 +1709,129 @@
                 "[resourceId('Microsoft.KeyVault/vaults', variables('dsKeyVaultName'))]",
                 "[resourceId('Microsoft.App/containerApps', variables('guiAppName'))]"
               ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), deployer().objectId, variables('roleKvSecretsOfficer'))]",
+              "properties": {
+                "principalId": "[deployer().objectId]",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('roleKvSecretsOfficer'))]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+              ]
+            },
+            {
+              "condition": "[variables('entraCatalog')]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
+              "name": "df-pg-entra-admin",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "serverName": {
+                    "value": "[variables('pgServerName')]"
+                  },
+                  "principalId": {
+                    "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName')), '2024-11-30').principalId]"
+                  },
+                  "principalName": {
+                    "value": "[variables('deploymentIdentityName')]"
+                  },
+                  "tenantId": {
+                    "value": "[subscription().tenantId]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.44.1.10279",
+                      "templateHash": "3708450508577437638"
+                    }
+                  },
+                  "parameters": {
+                    "serverName": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "The PostgreSQL flexible server."
+                      }
+                    },
+                    "principalId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Object (principal) id of the managed identity that becomes a database principal."
+                      }
+                    },
+                    "principalName": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Name of that identity: the database role it signs in as."
+                      }
+                    },
+                    "tenantId": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Entra tenant of the identity."
+                      }
+                    }
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.DBforPostgreSQL/flexibleServers/administrators",
+                      "apiVersion": "2025-08-01",
+                      "name": "[format('{0}/{1}', parameters('serverName'), parameters('principalId'))]",
+                      "properties": {
+                        "principalType": "ServicePrincipal",
+                        "principalName": "[parameters('principalName')]",
+                        "tenantId": "[parameters('tenantId')]"
+                      }
+                    }
+                  ]
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('deploymentIdentityName'))]",
+                "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('pgServerName'))]",
+                "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers/configurations', variables('pgServerName'), 'azure.extensions')]"
+              ]
             }
           ],
           "outputs": {
+            "step1_LoginToDeltaForge": {
+              "type": "string",
+              "value": "[format('Open {0} and sign in with the admin email and password you supplied during deployment.', format('https://{0}', format('{0}.{1}', variables('guiAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain)))]"
+            },
+            "step2_ConnectToolsAndDrivers": {
+              "type": "string",
+              "value": "[format('Point the ODBC/ADBC drivers, the CLI, and BI tools at the control plane API: https://{0} (health check: https://{1}/api/v1/health).', format('{0}.{1}', variables('serverAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain), format('{0}.{1}', variables('serverAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain))]"
+            },
+            "step3_RetrieveGeneratedCredentials": {
+              "type": "string",
+              "value": "[format('The generated engineer and PostgreSQL passwords are stored in Key Vault {0} as secrets deltaforge-engineer-password and deltaforge-postgres-password. Pass both again (engineerPassword, pgAdminPassword) whenever you apply this template again, so they stay as they are.', variables('keyVaultName'))]"
+            },
+            "step4_EnableScaling": {
+              "type": "string",
+              "value": "[format('The worker app keeps {0} replica(s) until it is scaled: as an administrator create a personal access token with the one scope fleet:scale-target, store it in Key Vault {1}, and deploy again with scaleTargetTokenSecretName set to that secret''s name, passing engineerPassword and pgAdminPassword from that vault (step 3).', parameters('computeMinReplicas'), variables('keyVaultName'))]"
+            },
+            "step5_RunYourFirstQuery": {
+              "type": "string",
+              "value": "Explore the built-in demo gallery in the GUI to load sample data."
+            },
             "tier": {
               "type": "string",
               "value": "[parameters('tier')]"
             },
-            "slotCount": {
+            "maxComputeNodes": {
               "type": "int",
-              "value": "[parameters('slotCount')]"
+              "value": "[parameters('maxComputeNodes')]"
             },
             "guiEndpoint": {
               "type": "string",
@@ -1307,16 +1865,13 @@
               "type": "string",
               "value": "[variables('blobZoneRoot')]"
             },
-            "slotApps": {
-              "type": "array",
-              "value": "[variables('slotNames')]"
+            "computeApp": {
+              "type": "string",
+              "value": "[variables('computeAppName')]"
             },
-            "slotFqdns": {
-              "type": "array",
-              "copy": {
-                "count": "[length(range(0, parameters('slotCount')))]",
-                "input": "[format('{0}.{1}', variables('slotNames')[range(0, parameters('slotCount'))[copyIndex()]], reference(resourceId('Microsoft.App/managedEnvironments', variables('envName')), '2026-01-01').defaultDomain)]"
-              }
+            "entraSsoClientId": {
+              "type": "string",
+              "value": "[parameters('entraSsoClientId')]"
             }
           }
         }
@@ -1324,49 +1879,69 @@
     }
   ],
   "outputs": {
+    "step1_LoginToDeltaForge": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.step1_LoginToDeltaForge.value]"
+    },
+    "step2_ConnectToolsAndDrivers": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.step2_ConnectToolsAndDrivers.value]"
+    },
+    "step3_RetrieveGeneratedCredentials": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.step3_RetrieveGeneratedCredentials.value]"
+    },
+    "step4_EnableScaling": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.step4_EnableScaling.value]"
+    },
+    "step5_RunYourFirstQuery": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.step5_RunYourFirstQuery.value]"
+    },
     "tier": {
       "type": "string",
-      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-slot-pool-{0}', variables('tier'))), '2025-04-01').outputs.tier.value]"
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.tier.value]"
     },
-    "slotCount": {
+    "maxComputeNodes": {
       "type": "int",
-      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-slot-pool-{0}', variables('tier'))), '2025-04-01').outputs.slotCount.value]"
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.maxComputeNodes.value]"
+    },
+    "entraSsoClientId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.entraSsoClientId.value]"
     },
     "guiEndpoint": {
       "type": "string",
-      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-slot-pool-{0}', variables('tier'))), '2025-04-01').outputs.guiEndpoint.value]"
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.guiEndpoint.value]"
     },
     "appFqdn": {
       "type": "string",
-      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-slot-pool-{0}', variables('tier'))), '2025-04-01').outputs.appFqdn.value]"
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.appFqdn.value]"
     },
     "controlPlaneApiEndpoint": {
       "type": "string",
-      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-slot-pool-{0}', variables('tier'))), '2025-04-01').outputs.controlPlaneApiEndpoint.value]"
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.controlPlaneApiEndpoint.value]"
     },
     "postgresFqdn": {
       "type": "string",
-      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-slot-pool-{0}', variables('tier'))), '2025-04-01').outputs.postgresFqdn.value]"
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.postgresFqdn.value]"
     },
     "keyVaultName": {
       "type": "string",
-      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-slot-pool-{0}', variables('tier'))), '2025-04-01').outputs.keyVaultName.value]"
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.keyVaultName.value]"
     },
     "datasourcesKeyVaultName": {
       "type": "string",
-      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-slot-pool-{0}', variables('tier'))), '2025-04-01').outputs.datasourcesKeyVaultName.value]"
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.datasourcesKeyVaultName.value]"
     },
     "blobZoneRoot": {
       "type": "string",
-      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-slot-pool-{0}', variables('tier'))), '2025-04-01').outputs.blobZoneRoot.value]"
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.blobZoneRoot.value]"
     },
-    "slotApps": {
-      "type": "array",
-      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-slot-pool-{0}', variables('tier'))), '2025-04-01').outputs.slotApps.value]"
-    },
-    "slotFqdns": {
-      "type": "array",
-      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-slot-pool-{0}', variables('tier'))), '2025-04-01').outputs.slotFqdns.value]"
+    "computeApp": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('df-platform-{0}', variables('tier'))), '2025-04-01').outputs.computeApp.value]"
     }
   }
 }

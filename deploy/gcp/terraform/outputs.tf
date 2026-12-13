@@ -44,3 +44,13 @@ output "secret_names" {
     db_url      = google_secret_manager_secret.db_url.secret_id
   }
 }
+
+output "compute_worker_pool" {
+  description = "The Cloud Run worker pool of the default pool's workers (empty with compute_workers off)."
+  value       = var.compute_workers ? google_cloud_run_v2_worker_pool.compute[0].name : ""
+}
+
+output "enable_scaling" {
+  description = "How to turn scaling on."
+  value       = "As an administrator create a personal access token with the one scope fleet:scale-target, then apply again with scale_target_token set to it."
+}

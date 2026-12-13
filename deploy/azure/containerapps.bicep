@@ -27,13 +27,6 @@ param namePrefix string = 'deltaforge'
 @description('DeltaForge Platform container image.')
 param image string
 
-@description('DeltaForge Compute (worker) container image for the in-app compute node sidecar.')
-param computeImage string
-
-@description('Shared secret the compute node sidecar registers with (NODE_SECRET). Trust-on-first-use; any strong value.')
-@secure()
-param computeNodeSecret string
-
 @description('Registry login server (e.g. <acr>.azurecr.io).')
 param registryServer string
 @description('Registry username.')
@@ -91,6 +84,58 @@ param mailFrom string = ''
 param mailFromName string = 'DeltaForge'
 param smtpStartTls bool = true
 
+// ──────────────────── Single sign-on (Microsoft Entra ID) ───────────────────
+// Optional and additive: with provisionEntraApp off and entraSsoClientId empty
+// this deploys exactly the password-only login the template always produced.
+// Either one makes the platform seed an Entra identity provider at boot
+// (identity_seed in delta-forge-control), so the org's directory signs in from
+// first launch.
+//
+//   provisioned   provisionEntraApp = true: this template creates and owns the app
+//                 registration (entra-app.bicep): its app role, "assignment
+//                 required", its redirect URI, and a managed identity it trusts in
+//                 place of a client secret. The entraSsoClient* params are ignored.
+//   external      entraSsoClientId set: an app registration you manage yourself.
+//                 Give it the redirect URI {publicUrl}/api/v1/auth/sso/callback on
+//                 the Web platform, and a client secret: Entra redeems a code from
+//                 a web client only with one.
+
+@description('Let this template create and own the Entra app registration people sign in with (app role + "Assignment required" baked in, so only assigned group members can sign in), through the Microsoft Graph Bicep extension. The deploying principal then needs directory write (Application Administrator, or Microsoft Graph Application.ReadWrite.OwnedBy).')
+param provisionEntraApp bool = false
+
+@description('Object id of the Entra security group whose members may sign in when provisionEntraApp is on. Only its members are assigned the app role and can obtain a token. Empty still enforces assignment required, so no one signs in until a group or users are assigned in the enterprise application. Reaches only this deployment\'s own tenant.')
+param entraAllowedGroupObjectId string = ''
+
+@description('Display name for the app registration this template creates when provisionEntraApp is on.')
+param entraAppDisplayName string = 'DeltaForge'
+
+@description('Stable unique name of the app registration this template creates. Two deployments in one tenant need two names.')
+param entraAppUniqueName string = 'deltaforge-${uniqueString(resourceGroup().id)}'
+
+// Application (client) ID of the Entra app registration for DeltaForge.
+param entraSsoClientId string = ''
+// Tenant users sign in from. Defaults to the subscription's own tenant, which
+// is the context-aware right answer for almost every deployment.
+param entraSsoTenantId string = tenant().tenantId
+// Client secret from the app registration. Ignored when provisionEntraApp is on,
+// where the managed identity authenticates instead.
+@secure()
+param entraSsoClientSecret string = ''
+// Extra Entra tenant IDs allowed to sign in, comma-separated. More than one
+// tenant requires the app registration itself to be multi-tenant, which a
+// provisioned one is made automatically. Adding a tenant also changes how B2B
+// guests of this one sign in: see deploy/azure/README.md.
+param entraSsoAllowedTenants string = ''
+// Role a person with no role yet receives at sign-in when no rule matches: the
+// name of a DeltaForge role (DATA_ANALYST, DATA_ENGINEER, SECURITYADMIN,
+// ACCOUNTADMIN, or one you created). An administrator raises it afterwards.
+param entraSsoDefaultRole string = 'DATA_ANALYST'
+// Claim-to-role rules, most privileged first. A bare value is a group (its object
+// id, or its name when the registration emits names); roles/equals: matches an app
+// role. E.g. '<group id> => ACCOUNTADMIN; roles/equals:DeltaForge.Engineer =>
+// DATA_ENGINEER'. Empty means everyone starts with the default role.
+param entraSsoGroupMap string = ''
+
 // ─────────────────────────── Derived names ──────────────────────────────────
 // Globally-unique (cross-tenant DNS) names derive uniqueness from
 // uniqueString(resourceGroup().id), never a human-set tag, so many customers can
@@ -112,6 +157,13 @@ var pgFqdn = '${pgServerName}.postgres.database.azure.com'
 var dbUrl = 'postgres://${pgAdminUser}:${pgAdminPassword}@${pgFqdn}:5432/${databaseName}?sslmode=require'
 var blobZoneRoot = 'abfss://${blobContainerName}@${blobStorageName}.dfs.${environment().suffixes.storage}'
 var smtpConfigured = !empty(smtpHost)
+var entraSsoConfigured = provisionEntraApp || !empty(entraSsoClientId)
+var entraUsesSecret = !provisionEntraApp && !empty(entraSsoClientId) && !empty(entraSsoClientSecret)
+// A further tenant means a second organization signs in too, so a registration
+// created here must accept it; otherwise it stays single-tenant.
+var entraSignInAudience = empty(entraSsoAllowedTenants) ? 'AzureADMyOrg' : 'AzureADMultipleOrgs'
+var signInIdentityName = '${namePrefix}-sign-in'
+var ssoCallbackUrl = '${publicUrl}/api/v1/auth/sso/callback'
 var roleBlobContributor = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe' // Storage Blob Data Contributor
 var roleKvSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'  // Key Vault Secrets User
 // Ingress targets the web bridge (3031): SPA + /api proxy = the browser surface.
@@ -316,11 +368,36 @@ resource envStorage 'Microsoft.App/managedEnvironments/storages@2026-01-01' = {
   dependsOn: [ nfsShare ]
 }
 
+// ───────────────────────── Sign-in app registration ─────────────────────────
+// The identity the registration trusts in place of a client secret. It is granted
+// nothing in Azure: all it does is say, to Entra, that this is the control plane.
+// Only a user-assigned identity can be a federated credential, which is why it is
+// separate from the app's own system-assigned one.
+resource signInIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2024-11-30' = if (provisionEntraApp) {
+  name: signInIdentityName
+  location: location
+}
+module entraApp 'entra-app.bicep' = if (provisionEntraApp) {
+  name: 'deltaforge-entra-app'
+  params: {
+    displayName: entraAppDisplayName
+    uniqueName: entraAppUniqueName
+    redirectUri: ssoCallbackUrl
+    managedIdentityPrincipalId: signInIdentity!.properties.principalId
+    allowedGroupObjectId: entraAllowedGroupObjectId
+    signInAudience: entraSignInAudience
+  }
+}
+var effectiveEntraClientId = provisionEntraApp ? entraApp!.outputs.clientId : entraSsoClientId
+
 // ───────────────────────────── Container app ────────────────────────────────
 resource app 'Microsoft.App/containerApps@2026-01-01' = {
   name: containerAppName
   location: location
-  identity: { type: 'SystemAssigned' }
+  identity: provisionEntraApp ? {
+    type: 'SystemAssigned, UserAssigned'
+    userAssignedIdentities: { '${signInIdentity.id}': {} }
+  } : { type: 'SystemAssigned' }
   properties: {
     managedEnvironmentId: env.id
     workloadProfileName: 'Consumption'
@@ -336,12 +413,15 @@ resource app 'Microsoft.App/containerApps@2026-01-01' = {
         // TLS cert covers every port on the FQDN, so all are reachable over https:
         //  - 3000 (control-plane API) EXTERNAL: clients (ODBC/ADBC/CLI) reach
         //    auth + `/api/v1/nodes/recommend` at `https://<fqdn>:3000`.
-        //  - 8001 (compute node sidecar) EXTERNAL: clients DIRECT-DIAL the node at
-        //    `https://<fqdn>:8001` (the control plane is a directory, not a proxy).
+        //  - 8001 (the co-located compute node) EXTERNAL: clients DIRECT-DIAL the
+        //    node at `<fqdn>:8001` (the control plane is a directory, not a
+        //    proxy). The node is the platform's autospawned child, which listens
+        //    on 6001 and joins with the launch token the platform mints for it
+        //    (plan 6b.2); no join secret exists.
         // The browser web console uses the main ingress (3031 → 443).
         additionalPortMappings: [
           { external: true, targetPort: 3000, exposedPort: 3000 }
-          { external: true, targetPort: 8001, exposedPort: 8001 }
+          { external: true, targetPort: 6001, exposedPort: 8001 }
         ]
       }
       registries: [
@@ -353,9 +433,10 @@ resource app 'Microsoft.App/containerApps@2026-01-01' = {
         { name: 'license-key', value: licenseKey }
         { name: 'admin-password', value: adminPassword }
         { name: 'engineer-password', value: engineerPassword }
-        { name: 'compute-node-secret', value: computeNodeSecret }
       ], smtpConfigured ? [
         { name: 'smtp-password', value: smtpPassword }
+      ] : [], entraUsesSecret ? [
+        { name: 'entra-sso-client-secret', value: entraSsoClientSecret }
       ] : [])
     }
     template: {
@@ -385,6 +466,13 @@ resource app 'Microsoft.App/containerApps@2026-01-01' = {
             { name: 'DELTA_FORGE_ACTIVATE_ON_BOOT', value: '1' }
             { name: 'DELTA_FORGE_PUBLIC_URL', value: publicUrl }
             { name: 'AZURE_STORAGE_ACCOUNT_NAME', value: blobStorageName }
+            // The co-located compute node: the platform spawns the bundled
+            // delta-forge-compute with a launch token (plan 6b.2). The child
+            // inherits the two below and advertises the app's FQDN and the
+            // external port 8001, which maps to its listener on 6001.
+            { name: 'DELTA_FORGE_COMPUTE_AUTOSPAWN', value: '1' }
+            { name: 'DELTA_FORGE_COMPUTE_NODE_HOST', value: appFqdn }
+            { name: 'DELTA_FORGE_COMPUTE_NODE_PORT', value: '8001' }
           ], smtpConfigured ? [
             { name: 'DELTA_FORGE_MAIL_PROVIDER', value: 'smtp' }
             { name: 'DELTA_FORGE_MAIL_FROM', value: empty(mailFrom) ? smtpUsername : mailFrom }
@@ -394,33 +482,18 @@ resource app 'Microsoft.App/containerApps@2026-01-01' = {
             { name: 'DELTA_FORGE_SMTP_USERNAME', value: smtpUsername }
             { name: 'DELTA_FORGE_SMTP_STARTTLS', value: smtpStartTls ? 'true' : 'false' }
             { name: 'DELTA_FORGE_SMTP_PASSWORD', secretRef: 'smtp-password' }
-          ] : [])
+          ] : [], entraSsoConfigured ? concat([
+            { name: 'DELTA_FORGE_SSO_ENTRA_CLIENT_ID', value: effectiveEntraClientId }
+            { name: 'DELTA_FORGE_SSO_ENTRA_TENANT_ID', value: entraSsoTenantId }
+            { name: 'DELTA_FORGE_SSO_ENTRA_ALLOWED_TENANTS', value: entraSsoAllowedTenants }
+            { name: 'DELTA_FORGE_SSO_ENTRA_DEFAULT_ROLE', value: entraSsoDefaultRole }
+            { name: 'DELTA_FORGE_SSO_ENTRA_GROUP_MAP', value: entraSsoGroupMap }
+          ], provisionEntraApp ? [
+            { name: 'DELTA_FORGE_SSO_ENTRA_MANAGED_IDENTITY_CLIENT_ID', value: signInIdentity!.properties.clientId }
+          ] : [], entraUsesSecret ? [
+            { name: 'DELTA_FORGE_SSO_ENTRA_CLIENT_SECRET', secretRef: 'entra-sso-client-secret' }
+          ] : []) : [])
           volumeMounts: [ { volumeName: 'data', mountPath: '/data' } ]
-        }
-        // Compute node sidecar: a pure `delta-forge-compute` container in the
-        // SAME app (same FQDN) on its own port (8001), exposed externally above.
-        // It registers with the co-located control plane over loopback; the
-        // control plane records it at `(<fqdn>, 8001)` (the host it discovers as
-        // its own, from DELTA_FORGE_PUBLIC_URL), so clients direct-dial
-        // `https://<fqdn>:8001`. Spills to local ephemeral disk (no /data mount).
-        {
-          name: 'compute'
-          image: computeImage
-          resources: { cpu: json('1.0'), memory: '2Gi' }
-          env: [
-            { name: 'CONTROL_PLANE_URL', value: 'http://localhost:3000' }
-            { name: 'BIND_HOST', value: '0.0.0.0' }
-            { name: 'BIND_PORT', value: '8001' }
-            { name: 'NODE_ID', value: 'worker::cloud-1' }
-            { name: 'DISPLAY_NAME', value: 'cloud-compute-1' }
-            { name: 'NODE_SECRET', secretRef: 'compute-node-secret' }
-            // The compute image's nonroot user has no real home (--no-create-home,
-            // no HOME set), so $HOME=/home/nonroot is unwritable and the worker's
-            // per-user data dir (debug-trace file via dirs::data_local_dir) would be
-            // discarded. /data is not mounted into this container, so point HOME at
-            // the always-writable /tmp; the compute node is stateless scratch.
-            { name: 'HOME', value: '/tmp' }
-          ]
         }
       ]
       volumes: [
@@ -454,6 +527,18 @@ resource kvRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 
 // ───────────────────────────── Outputs ──────────────────────────────────────
 output consoleUrl string = publicUrl
+
+@description('Client id of the Entra registration people sign in with: created and owned by this template when provisionEntraApp is on, otherwise the entraSsoClientId you passed. Empty means single sign-on is off.')
+output entraClientId string = entraSsoConfigured ? effectiveEntraClientId : ''
+
+@description('The redirect URI of the registration. When provisionEntraApp is on it is already set; in external mode add it yourself on the Web platform. Empty when single sign-on is off.')
+output entraRedirectUri string = entraSsoConfigured ? ssoCallbackUrl : ''
+
+@description('Next step for a provisioned registration: assignment is required, so no one can sign in until members are assigned. Empty when a group was already assigned or single sign-on is off.')
+output entraAssignmentReminder string = (provisionEntraApp && empty(entraAllowedGroupObjectId)) ? 'Assign a group via entraAllowedGroupObjectId (or in the enterprise application) so members can sign in; assignment is required and none are assigned yet.' : ''
+
+@description('Next step for each tenant named in entraSsoAllowedTenants: an admin there must consent to the app and then assign the DeltaForge.User role to their own users or groups, since this template has no reach outside its own tenant. Empty when no further tenant was named or single sign-on is off.')
+output entraForeignTenantReminder string = (provisionEntraApp && !empty(entraSsoAllowedTenants)) ? 'For each tenant in entraSsoAllowedTenants: an admin there must consent to app ${effectiveEntraClientId}, then assign the DeltaForge.User role to their own users or groups in their own enterprise application view.' : ''
 output appFqdn string = appFqdn
 output postgresFqdn string = pgFqdn
 output keyVaultName string = keyVaultName

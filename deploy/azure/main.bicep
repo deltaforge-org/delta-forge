@@ -1,4 +1,4 @@
-// DeltaForge on Azure — single Platform node, fully self-contained.
+// DeltaForge on Azure: single Platform node, fully self-contained.
 //
 // This template IS the deployment interface: every knob a buyer needs is a
 // parameter here. It provisions, wires, and bootstraps DeltaForge with no manual
@@ -27,7 +27,7 @@ param location string = resourceGroup().location
 param namePrefix string = 'deltaforge'
 
 @description('DeltaForge Platform container image.')
-param image string = 'ghcr.io/deltaforge-org/platform:latest'
+param image string = 'ghcr.io/deltaforge-org/deltaforge-server:latest'
 
 @description('Registry login server for a private image (e.g. ghcr.io or <acr>.azurecr.io). Empty for a public image.')
 param registryServer string = ''
@@ -51,17 +51,22 @@ param engineerEmail string = 'engineer@deltaforge.local'
 @secure()
 param licenseKey string
 
-// Secrets are generated (random GUIDs satisfy the >=12-char + symbol policy via
-// their hyphens) unless explicitly supplied. They are stored in Key Vault.
-@description('Admin password. Leave default to auto-generate.')
+// Supplied on every apply and stored in Key Vault. No generated default: a
+// default of newGuid() is a new value on every deployment, so applying the
+// template again changed the passwords under the running container
+// (modules/platform.bicep says how this was found). A GUID satisfies the
+// admin and engineer policy (12+ characters, a digit, a symbol); the
+// PostgreSQL password goes into the database URL, so letters, digits and
+// hyphens only.
+@description('Admin password: 12+ characters with a digit and a symbol. On a second apply, the value Key Vault holds as deltaforge-admin-password.')
 @secure()
-param adminPassword string = newGuid()
-@description('Engineer password. Leave default to auto-generate.')
+param adminPassword string
+@description('Engineer password: 12+ characters with a digit and a symbol. On a second apply, the value Key Vault holds as deltaforge-engineer-password.')
 @secure()
-param engineerPassword string = newGuid()
-@description('PostgreSQL administrator password. Leave default to auto-generate.')
+param engineerPassword string
+@description('PostgreSQL administrator password: letters, digits and hyphens. On a second apply, the value Key Vault holds as postgres-admin-password.')
 @secure()
-param pgAdminPassword string = newGuid()
+param pgAdminPassword string
 
 // ───────────────────────────── PostgreSQL ───────────────────────────────────
 @description('PostgreSQL administrator login.')
@@ -80,9 +85,15 @@ param pgVersion string = '16'
 @description('File share size (GiB) for /data (config + git workspace clones).')
 param dataShareGb int = 100
 
-// ───────────────────────────── Mailer (SMTP) ────────────────────────────────
-// Optional. When smtpHost is set, the Platform sends mail via SMTP; otherwise it
-// logs mail (no external mailer). All adjustable post-deploy from the console.
+// ─────────────────── Mailer (SMTP / Microsoft Entra Graph) ──────────────────
+// Optional. mailProvider selects the outbound path: 'smtp' relays via a mail
+// server, 'msgraph' sends through the Microsoft Graph API with an Entra
+// application (app-only Mail.Send), 'none' logs mail. Back-compat: provider
+// 'none' with a non-empty smtpHost still enables SMTP so pre-selector
+// parameter files keep working. All adjustable post-deploy from the console.
+@description('Outbound mail provider: none (log only), smtp, or msgraph (Microsoft Entra application via Graph).')
+@allowed([ 'none', 'smtp', 'msgraph' ])
+param mailProvider string = 'none'
 @description('SMTP server host. Leave empty to skip mailer configuration.')
 param smtpHost string = ''
 @description('SMTP port.')
@@ -98,6 +109,13 @@ param mailFrom string = ''
 param mailFromName string = 'DeltaForge'
 @description('Use STARTTLS for SMTP.')
 param smtpStartTls bool = true
+@description('Entra directory (tenant) ID for the Graph mail application.')
+param msgraphTenantId string = ''
+@description('Entra application (client) ID for the Graph mail application.')
+param msgraphClientId string = ''
+@description('Client secret for the Graph mail application.')
+@secure()
+param msgraphClientSecret string = ''
 
 // ───────────────────────────── HTTPS front ──────────────────────────────────
 @description('Front the console/API with a Caddy sidecar that terminates HTTPS. Keep true for cloud; false for plain HTTP only.')
@@ -110,8 +128,15 @@ param caddyImage string = 'caddy:2.8-alpine'
 @description('Escape hatch for pre-TLS images only: disable Postgres SSL enforcement and connect with sslmode=disable.')
 param disableDbSsl bool = false
 
+@description('Short random salt (3 chars) mixed into resource names so a redeploy never collides with a soft-deleted Key Vault (or any globally-unique resource) left behind by a prior deploy of the same name. A fresh value is generated per deployment; override it to pin names for an idempotent redeploy.')
+param nameSalt string = substring(newGuid(), 0, 3)
+
 // ─────────────────────────── Derived names ──────────────────────────────────
-var suffix = uniqueString(resourceGroup().id)
+// The salt is PREPENDED to the deterministic uniqueString so it survives the
+// 24-char take() truncation on the storage account and Key Vault names. Those
+// two names are globally unique and the vault name is soft-delete reserved, so
+// the salt is what lets a fresh deploy avoid the prior run's lingering names.
+var suffix = toLower('${nameSalt}${uniqueString(resourceGroup().id)}')
 var pgServerName = toLower('${namePrefix}-pg-${suffix}')
 var storageName = toLower(take(replace('${namePrefix}${suffix}', '-', ''), 24))
 var keyVaultName = toLower(take('${namePrefix}kv${suffix}', 24))
@@ -124,12 +149,24 @@ var containerName = '${namePrefix}-platform'
 var pgFqdn = '${pgServerName}.postgres.database.azure.com'
 var fqdn = '${dnsLabel}.${location}.azurecontainer.io'
 var caddyDomain = empty(customDomain) ? fqdn : customDomain
+// Path-split Caddy config, NOT a single catch-all to :3031. The control plane
+// on :3000 owns the /api/v1 REST API AND the RFC 8628 /device login page; the
+// web bridge on :3031 owns the SPA, its assets, and /api/invoke. Routing every
+// path to :3031 sends the browser's direct /api/v1 calls (Connected Devices,
+// Compute admin) and a remote MCP server's device-login flow to the SPA, which
+// answers 200 text/html and breaks JSON parsing / login. So /api/v1/* and
+// /device[/*] go to :3000, everything else to :3031. Fed to `caddy run
+// --config -` over stdin (empty global block when using ACME, local_certs on
+// the bare *.azurecontainer.io domain).
+var caddyGlobal = empty(customDomain) ? '\tlocal_certs\n' : ''
+var caddyfileContent = '{\n${caddyGlobal}}\n${caddyDomain} {\n\t@cp path /api/v1/* /device /device/*\n\thandle @cp {\n\t\treverse_proxy localhost:3000\n\t}\n\thandle {\n\t\treverse_proxy localhost:3031\n\t}\n}\n'
 var sslMode = disableDbSsl ? 'disable' : 'require'
 var dbUrl = 'postgres://${pgAdminUser}:${pgAdminPassword}@${pgFqdn}:5432/${databaseName}?sslmode=${sslMode}'
 var blobZoneRoot = 'abfss://${blobContainerName}@${storageName}.dfs.${environment().suffixes.storage}'
 var publicUrl = enableHttps ? 'https://${caddyDomain}' : 'http://${fqdn}:3031'
 var usePrivateRegistry = !empty(registryServer)
-var smtpConfigured = !empty(smtpHost)
+var smtpConfigured = mailProvider != 'msgraph' && !empty(smtpHost)
+var msgraphConfigured = mailProvider == 'msgraph' && !empty(msgraphTenantId) && !empty(msgraphClientId) && !empty(msgraphClientSecret)
 // Built-in role IDs.
 var roleBlobContributor = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe' // Storage Blob Data Contributor
 var roleKvSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'  // Key Vault Secrets User
@@ -144,6 +181,9 @@ var groupPorts = enableHttps ? [
 
 // ───────────────────────────── PostgreSQL ───────────────────────────────────
 resource pg 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' = {
+  // Fresh-name-per-deploy is intentional (nameSalt) so a redeploy dodges any
+  // soft-deleted resource of the prior name; stable-identifier lint N/A here.
+  #disable-next-line use-stable-resource-identifiers
   name: pgServerName
   location: location
   sku: { name: pgSkuName, tier: pgTier }
@@ -186,6 +226,10 @@ resource pgSslParam 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@20
 
 // ───────────────────────────── Storage ──────────────────────────────────────
 resource storage 'Microsoft.Storage/storageAccounts@2026-04-01' = {
+  // Fresh-name-per-deploy is intentional (nameSalt); stable-identifier lint N/A.
+  // BCP334: storageName is always >= 16 chars (3-char salt + 13-char uniqueString)
+  // before take(,24), so the minLength-3 target can never be underfilled.
+  #disable-next-line use-stable-resource-identifiers BCP334
   name: storageName
   location: location
   sku: { name: 'Standard_LRS' }
@@ -222,6 +266,9 @@ resource tablesContainer 'Microsoft.Storage/storageAccounts/blobServices/contain
 
 // ───────────────────────────── Key Vault ────────────────────────────────────
 resource keyVault 'Microsoft.KeyVault/vaults@2026-02-01' = {
+  // Fresh-name-per-deploy is intentional (nameSalt) so a redeploy never hits the
+  // soft-deleted vault of the prior name; stable-identifier lint N/A here.
+  #disable-next-line use-stable-resource-identifiers
   name: keyVaultName
   location: location
   properties: {
@@ -257,6 +304,11 @@ resource kvSmtpPassword 'Microsoft.KeyVault/vaults/secrets@2026-02-01' = if (smt
   parent: keyVault
   name: 'smtp-password'
   properties: { value: smtpPassword }
+}
+resource kvMsgraphClientSecret 'Microsoft.KeyVault/vaults/secrets@2026-02-01' = if (msgraphConfigured) {
+  parent: keyVault
+  name: 'msgraph-client-secret'
+  properties: { value: msgraphClientSecret }
 }
 
 // ───────────────────────── Container instance ───────────────────────────────
@@ -329,6 +381,13 @@ resource aci 'Microsoft.ContainerInstance/containerGroups@2025-09-01' = {
             { name: 'DELTA_FORGE_SMTP_USERNAME', value: smtpUsername }
             { name: 'DELTA_FORGE_SMTP_STARTTLS', value: smtpStartTls ? 'true' : 'false' }
             { name: 'DELTA_FORGE_SMTP_PASSWORD', secureValue: smtpPassword }
+          ] : [], msgraphConfigured ? [
+            { name: 'DELTA_FORGE_MAIL_PROVIDER', value: 'msgraph' }
+            { name: 'DELTA_FORGE_MAIL_FROM', value: mailFrom }
+            { name: 'DELTA_FORGE_MAIL_FROM_NAME', value: mailFromName }
+            { name: 'DELTA_FORGE_MSGRAPH_TENANT_ID', value: msgraphTenantId }
+            { name: 'DELTA_FORGE_MSGRAPH_CLIENT_ID', value: msgraphClientId }
+            { name: 'DELTA_FORGE_MSGRAPH_CLIENT_SECRET', secureValue: msgraphClientSecret }
           ] : [])
         }
       }
@@ -339,10 +398,15 @@ resource aci 'Microsoft.ContainerInstance/containerGroups@2025-09-01' = {
           image: caddyImage
           // Real HTTPS for the console. Custom domain -> trusted Let's Encrypt;
           // bare *.azurecontainer.io -> Caddy internal cert (avoids LE rate limits
-          // on the shared domain). Proxies to the console on localhost:3031.
-          command: concat([
-            'caddy', 'reverse-proxy', '--from', caddyDomain, '--to', 'localhost:3031'
-          ], empty(customDomain) ? [ '--internal-certs' ] : [])
+          // on the shared domain). Path-splits /api/v1 + /device to :3000, the
+          // rest to :3031 (see caddyfileContent above); the config is passed on
+          // stdin so no file needs to be baked into the image.
+          environmentVariables: [
+            { name: 'CADDYFILE', value: caddyfileContent }
+          ]
+          command: [
+            'sh', '-c', 'printf "%s" "$CADDYFILE" | caddy run --config - --adapter caddyfile'
+          ]
           resources: { requests: { cpu: 1, memoryInGB: 1 } }
           ports: [
             { protocol: 'TCP', port: 443 }
@@ -380,8 +444,26 @@ resource kvRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
     principalType: 'ServicePrincipal'
   }
 }
+// The deploying principal gets data-plane read on the vault so the step3
+// quick-start output (fetch generated passwords) works out of the box; RBAC
+// vaults grant no data-plane access implicitly, even to a subscription Owner.
+resource deployerKvRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(keyVault.id, deployer().objectId, roleKvSecretsUser)
+  scope: keyVault
+  properties: {
+    principalId: deployer().objectId
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roleKvSecretsUser)
+  }
+}
 
 // ───────────────────────────── Outputs ──────────────────────────────────────
+// Buyer-facing quick start (single-container ACI variant: GUI and API share
+// one URL). Step-N prefixes keep reading order when the blade sorts
+// alphabetically; no secret values are echoed.
+output step1_LoginToDeltaForge string = 'Open ${publicUrl} and sign in with the admin email and password you supplied during deployment.'
+output step2_ConnectToolsAndDrivers string = 'Point the ODBC/ADBC drivers, the CLI, and BI tools at ${publicUrl} (health check: ${publicUrl}/api/v1/health).'
+output step3_RetrieveGeneratedCredentials string = 'The engineer and PostgreSQL passwords are stored in Key Vault ${keyVaultName} as secrets deltaforge-engineer-password and postgres-admin-password; pass them again whenever you apply this template again.'
+output step4_RunYourFirstQuery string = 'Explore the built-in demo gallery in the GUI to load sample data and run your first queries.'
 output consoleUrl string = publicUrl
 output postgresFqdn string = pgFqdn
 output keyVaultName string = keyVaultName

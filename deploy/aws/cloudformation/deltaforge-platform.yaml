@@ -22,7 +22,7 @@ Parameters:
 
   Image:
     Type: String
-    Default: ghcr.io/deltaforge-org/platform:latest
+    Default: ghcr.io/deltaforge-org/deltaforge-server:latest
     Description: DeltaForge Platform container image (ECR, ghcr.io, or any registry).
 
   RegistryCredentialsArn:
@@ -172,6 +172,38 @@ Parameters:
     AllowedValues: ['true', 'false']
     Description: Use STARTTLS for SMTP.
 
+  # ------------------- Single sign-on (Amazon Cognito), optional -------------
+  # Leaving SsoCognitoClientId empty deploys the password-only login this
+  # template always produced. Supplying it (plus the user pool id) makes the
+  # platform seed a Cognito identity provider at boot (identity_seed in
+  # delta-forge-control). Register the app client with callback URL:
+  #   {DELTA_FORGE_PUBLIC_URL}/api/v1/auth/sso/callback
+  SsoCognitoUserPoolId:
+    Type: String
+    Default: ''
+    Description: Cognito user pool id (e.g. eu-west-1_AbCdEf123). Empty disables SSO.
+  SsoCognitoClientId:
+    Type: String
+    Default: ''
+    Description: Cognito app client id for DeltaForge. Empty disables SSO.
+  SsoCognitoClientSecret:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: >-
+      Cognito app client secret. Optional: leave empty when the app client has
+      no secret (PKCE-only public client).
+  SsoCognitoDefaultRole:
+    Type: String
+    Default: DATA_ANALYST
+    Description: Role a first-time SSO user receives when no group mapping matches.
+  SsoCognitoGroupMap:
+    Type: String
+    Default: ''
+    Description: >-
+      Cognito-group-to-role rules, e.g. 'df-admins => ACCOUNTADMIN; * => DATA_ANALYST'.
+      Empty means every just-in-time user gets the default role.
+
 Metadata:
   AWS::CloudFormation::Interface:
     ParameterGroups:
@@ -189,11 +221,17 @@ Metadata:
         Parameters: [VpcCidr]
       - Label: { default: Mailer (optional) }
         Parameters: [SmtpHost, SmtpPort, SmtpUsername, SmtpPassword, MailFrom, MailFromName, SmtpStartTls]
+      - Label: { default: Single sign-on with Cognito (optional) }
+        Parameters: [SsoCognitoUserPoolId, SsoCognitoClientId, SsoCognitoClientSecret, SsoCognitoDefaultRole, SsoCognitoGroupMap]
 
 Conditions:
   HttpsEnabled: !Equals [!Ref EnableHttps, 'true']
   HttpsDisabled: !Not [!Equals [!Ref EnableHttps, 'true']]
   SmtpConfigured: !Not [!Equals [!Ref SmtpHost, '']]
+  CognitoSsoConfigured: !Not [!Equals [!Ref SsoCognitoClientId, '']]
+  CognitoSsoHasSecret: !And
+    - !Not [!Equals [!Ref SsoCognitoClientId, '']]
+    - !Not [!Equals [!Ref SsoCognitoClientSecret, '']]
   HasCustomDomain: !Not [!Equals [!Ref CustomDomain, '']]
   HasMailFrom: !Not [!Equals [!Ref MailFrom, '']]
   UsePrivateRegistry: !Not [!Equals [!Ref RegistryCredentialsArn, '']]
@@ -470,6 +508,28 @@ Resources:
       Name: !Sub '${NamePrefix}/smtp-password'
       SecretString: !Ref SmtpPassword
 
+  # The master secret that seals the catalog's stored credentials
+  # (credentials::sealing), injected as DELTA_FORGE_SECRET_STORE_KEY. Kept on
+  # delete and replacement, as the database's snapshots are: a snapshot's
+  # stored credentials open only with this secret.
+  SecretStoreKeySecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: !Sub '${NamePrefix}/secret-store-key'
+      GenerateSecretString:
+        PasswordLength: 64
+        ExcludePunctuation: true
+        IncludeSpace: false
+
+  CognitoSsoClientSecret:
+    Type: AWS::SecretsManager::Secret
+    Condition: CognitoSsoHasSecret
+    Properties:
+      Name: !Sub '${NamePrefix}/sso-cognito-client-secret'
+      SecretString: !Ref SsoCognitoClientSecret
+
   # ----------------------------- IAM ----------------------------------------
   ExecutionRole:
     Type: AWS::IAM::Role
@@ -494,7 +554,9 @@ Resources:
                   - !Ref AdminPasswordSecret
                   - !Ref EngineerPasswordSecret
                   - !Ref DbUrlSecret
+                  - !Ref SecretStoreKeySecret
                   - !If [SmtpConfigured, !Ref SmtpPasswordSecret, !Ref AWS::NoValue]
+                  - !If [CognitoSsoHasSecret, !Ref CognitoSsoClientSecret, !Ref AWS::NoValue]
                   - !If [UsePrivateRegistry, !Ref RegistryCredentialsArn, !Ref AWS::NoValue]
 
   TaskRole:
@@ -573,6 +635,7 @@ Resources:
             - { Name: DELTA_FORGE_ADMIN_EMAIL, Value: !Ref AdminEmail }
             - { Name: DELTA_FORGE_ENGINEER_EMAIL, Value: !Ref EngineerEmail }
             - { Name: DELTA_FORGE_ACTIVATE_ON_BOOT, Value: '1' }
+            - { Name: DELTA_FORGE_COMPUTE_AUTOSPAWN, Value: '1' }
             # Cloud license auto-provisioning: when no LicenseKey is set, bootstrap
             # presigns sts:GetCallerIdentity with the task role and exchanges it at
             # the console for a Community key. GetCallerIdentity needs no IAM grant.
@@ -587,6 +650,9 @@ Resources:
                   - !Sub 'https://${LoadBalancer.DNSName}'
                 - !Sub 'http://${LoadBalancer.DNSName}:3031'
             - { Name: AWS_REGION, Value: !Ref AWS::Region }
+            # The catalog's stored credentials are sealed under the master
+            # secret injected below (Secrets: DELTA_FORGE_SECRET_STORE_KEY).
+            - { Name: DELTA_FORGE_SECRET_STORE, Value: 'env:DELTA_FORGE_SECRET_STORE_KEY' }
             # Path-less zones default their table storage to the provisioned S3
             # bucket instead of local/EFS disk, so Delta tables persist in the
             # object store automatically (no need to paste the bucket URL when
@@ -595,8 +661,8 @@ Resources:
             - { Name: DELTA_FORGE_DEFAULT_STORAGE_ROOT, Value: !Sub 's3://${TablesBucket}' }
             # Post-deploy catalog seed (api::storage_seed, AWS mode): on first
             # boot the server creates an IAM-role Credential Storage (Secrets
-            # Manager), an `aws_backend` S3 connection to this bucket, and an
-            # `aws` zone bound to that connection. Region comes from AWS_REGION
+            # Manager), an `objectstore` S3 connection to this bucket, and an
+            # `objectstore` zone bound to that connection. Region comes from AWS_REGION
             # above. Mirrors DELTA_FORGE_SEED_STORAGE_ACCOUNT on Azure.
             - { Name: DELTA_FORGE_SEED_S3_BUCKET, Value: !Ref TablesBucket }
             - !If
@@ -627,8 +693,27 @@ Resources:
               - SmtpConfigured
               - { Name: DELTA_FORGE_SMTP_STARTTLS, Value: !Ref SmtpStartTls }
               - !Ref AWS::NoValue
+            # Single sign-on (Cognito). Region is already provided via
+            # AWS_REGION above, which identity_env falls back to.
+            - !If
+              - CognitoSsoConfigured
+              - { Name: DELTA_FORGE_SSO_COGNITO_USER_POOL_ID, Value: !Ref SsoCognitoUserPoolId }
+              - !Ref AWS::NoValue
+            - !If
+              - CognitoSsoConfigured
+              - { Name: DELTA_FORGE_SSO_COGNITO_CLIENT_ID, Value: !Ref SsoCognitoClientId }
+              - !Ref AWS::NoValue
+            - !If
+              - CognitoSsoConfigured
+              - { Name: DELTA_FORGE_SSO_COGNITO_DEFAULT_ROLE, Value: !Ref SsoCognitoDefaultRole }
+              - !Ref AWS::NoValue
+            - !If
+              - CognitoSsoConfigured
+              - { Name: DELTA_FORGE_SSO_COGNITO_GROUP_MAP, Value: !Ref SsoCognitoGroupMap }
+              - !Ref AWS::NoValue
           Secrets:
             - { Name: DELTA_FORGE_DB_URL, ValueFrom: !Ref DbUrlSecret }
+            - { Name: DELTA_FORGE_SECRET_STORE_KEY, ValueFrom: !Ref SecretStoreKeySecret }
             - !If
               - HasLicense
               - { Name: DELTA_FORGE_LICENSE_KEY, ValueFrom: !Ref LicenseSecret }
@@ -638,6 +723,10 @@ Resources:
             - !If
               - SmtpConfigured
               - { Name: DELTA_FORGE_SMTP_PASSWORD, ValueFrom: !Ref SmtpPasswordSecret }
+              - !Ref AWS::NoValue
+            - !If
+              - CognitoSsoHasSecret
+              - { Name: DELTA_FORGE_SSO_COGNITO_CLIENT_SECRET, ValueFrom: !Ref CognitoSsoClientSecret }
               - !Ref AWS::NoValue
           LogConfiguration:
             LogDriver: awslogs
@@ -654,12 +743,45 @@ Resources:
               - { ContainerName: platform, Condition: START }
             # Real HTTPS for the console. Custom domain -> trusted Let's Encrypt;
             # bare LB DNS -> Caddy internal cert (avoids LE rate limits / no domain).
-            # Proxies to the console on localhost:3031.
-            EntryPoint: [caddy]
-            Command: !If
-              - HasCustomDomain
-              - ['reverse-proxy', '--from', !Ref CustomDomain, '--to', 'localhost:3031']
-              - ['reverse-proxy', '--from', !GetAtt LoadBalancer.DNSName, '--to', 'localhost:3031', '--internal-certs']
+            # Path-split reverse proxy, NOT a single catch-all to :3031. The
+            # control plane on :3000 owns the /api/v1 REST API and the /device
+            # login page; the web bridge on :3031 owns the SPA and /api/invoke.
+            # /api/v1/* and /device[/*] go to :3000, everything else to :3031.
+            EntryPoint: ['sh', '-c']
+            Command:
+              - !If
+                - HasCustomDomain
+                - !Sub |
+                    cat > /data/Caddyfile <<'CADDY'
+                    {
+                    }
+                    ${CustomDomain} {
+                    	@cp path /api/v1/* /device /device/*
+                    	handle @cp {
+                    		reverse_proxy localhost:3000
+                    	}
+                    	handle {
+                    		reverse_proxy localhost:3031
+                    	}
+                    }
+                    CADDY
+                    exec caddy run --config /data/Caddyfile --adapter caddyfile
+                - !Sub |
+                    cat > /data/Caddyfile <<'CADDY'
+                    {
+                    	local_certs
+                    }
+                    ${LoadBalancer.DNSName} {
+                    	@cp path /api/v1/* /device /device/*
+                    	handle @cp {
+                    		reverse_proxy localhost:3000
+                    	}
+                    	handle {
+                    		reverse_proxy localhost:3031
+                    	}
+                    }
+                    CADDY
+                    exec caddy run --config /data/Caddyfile --adapter caddyfile
             PortMappings:
               - { ContainerPort: 443, Protocol: tcp }
               - { ContainerPort: 80, Protocol: tcp }

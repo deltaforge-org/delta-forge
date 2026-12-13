@@ -4,7 +4,7 @@
   "parameters": {
     "namePrefix": { "value": "deltaforge" },
 
-    "image": { "value": "ghcr.io/deltaforge-org/platform:latest" },
+    "image": { "value": "ghcr.io/deltaforge-org/deltaforge-server:latest" },
     "registryServer": { "value": "ghcr.io" },
     "registryUsername": { "value": "<github-username>" },
     "registryPassword": { "value": "<github-token-with-read:packages>" },
@@ -14,7 +14,10 @@
     "adminEmail": { "value": "admin@yourcompany.com" },
     "engineerEmail": { "value": "engineer@yourcompany.com" },
 
-    "_comment_secrets": "adminPassword / engineerPassword / pgAdminPassword auto-generate and are stored in Key Vault. Set them only to override.",
+    "_comment_secrets": "Required on every apply and stored in Key Vault. adminPassword and engineerPassword: 12+ characters with a digit and a symbol. pgAdminPassword goes into the database URL: letters, digits and hyphens. On a second apply, pass the values Key Vault holds.",
+    "adminPassword": { "value": "<12+ characters, a digit and a symbol>" },
+    "engineerPassword": { "value": "<12+ characters, a digit and a symbol>" },
+    "pgAdminPassword": { "value": "<letters, digits and hyphens>" },
 
     "pgSkuName": { "value": "Standard_B1ms" },
     "pgTier": { "value": "Burstable" },

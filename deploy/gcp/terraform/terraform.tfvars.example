@@ -4,12 +4,14 @@ project_id  = "my-gcp-project"
 region      = "europe-west1"
 zone        = "europe-west1-b"
 
-# DeltaForge license key (required).
-license_key = "DF1...."
+# DeltaForge license key (optional). Leave it empty to provision a Community
+# license on first boot from the VM's Google-signed instance identity; set a key
+# only to pin a purchased or higher tier.
+license_key = ""
 
 # Container image. Public images and Artifact Registry images reachable by the
 # VM service account need no registry_credentials.
-image = "ghcr.io/deltaforge-org/platform:latest"
+image = "ghcr.io/deltaforge-org/deltaforge-server:latest"
 
 # Seeded accounts. Passwords auto-generate (stored in Secret Manager) if omitted.
 admin_email    = "admin@yourcompany.com"
@@ -20,6 +22,23 @@ engineer_email = "engineer@yourcompany.com"
 # data_disk_gb = 100
 # db_tier      = "db-custom-1-3840"
 # db_disk_gb   = 32
+
+# Compute workers: a Cloud Run worker pool that delta-forge-scaler holds at the
+# control plane's target (defaults shown). Keep compute_max_nodes within the
+# license's node ceiling; a worker's file system is in its memory, so raise
+# compute_spill_max_bytes only with compute_memory.
+# compute_workers         = true
+# compute_min_nodes       = 1
+# compute_max_nodes       = 2
+# compute_cpu             = "2"
+# compute_memory          = "4Gi"
+# compute_spill_max_bytes = 1073741824
+
+# Catalog sign-in. "iam" signs the control plane in to Cloud SQL with the
+# platform service account (no database password in its URL). New deployments
+# only: an existing one keeps "password", because its catalog tables belong to
+# dfadmin.
+# catalog_auth = "password"
 
 # HTTPS. Leave custom_domain empty to use the static IP with Caddy's internal
 # cert (browser warning; curl -k). Set a domain for a trusted Let's Encrypt cert

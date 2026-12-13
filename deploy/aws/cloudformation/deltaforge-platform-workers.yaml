@@ -1,0 +1,1472 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  DeltaForge on AWS with compute workers that scale on the target the control
+  plane publishes (docs/design/compute-single-entry-plan.md E14, E16, 4.17). An
+  RDS for PostgreSQL catalog (TLS), EFS for /data, an S3 bucket for Delta/zone
+  table data, Secrets Manager for generated secrets, the Platform on ECS Fargate
+  behind a Network Load Balancer, one ECS service of compute workers with no load
+  balancer, and delta-forge-scaler, which sets that service's desired count to
+  the published target.
+
+# ---------------------------------------------------------------------------
+# Parameters - this template IS the deployment interface (mirrors the Bicep).
+# On AWS Marketplace these surface as the launch form fields.
+# ---------------------------------------------------------------------------
+Parameters:
+  NamePrefix:
+    Type: String
+    Default: deltaforge
+    AllowedPattern: '^[a-z][a-z0-9-]{1,14}$'
+    Description: Short prefix for resource names (lowercase letters, digits, hyphens).
+
+  Image:
+    Type: String
+    Default: ghcr.io/deltaforge-org/deltaforge-server:latest
+    Description: DeltaForge Platform container image (ECR, ghcr.io, or any registry).
+
+  RegistryCredentialsArn:
+    Type: String
+    Default: ''
+    Description: >-
+      Optional. ARN of a Secrets Manager secret holding {"username","password"}
+      for a private non-ECR registry (e.g. ghcr.io). Leave empty for public or
+      ECR images (ECR is authorized via the execution role).
+
+  LicenseKey:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: >-
+      DeltaForge license key. Leave empty to auto-provision a Community license on
+      first boot: the task presents its IAM-role identity (sts:GetCallerIdentity)
+      to the DeltaForge console (account-attested), so no pre-obtained key is
+      needed. Set a key only to pin a purchased or higher tier.
+
+  ConsoleUrl:
+    Type: String
+    Default: https://console.deltaforge.org
+    Description: DeltaForge console (license service) base URL used for account-attested auto-provisioning when LicenseKey is empty.
+
+  AdminEmail:
+    Type: String
+    Default: admin@deltaforge.local
+    Description: Seeded admin account email.
+
+  EngineerEmail:
+    Type: String
+    Default: engineer@deltaforge.local
+    Description: Seeded engineer account email.
+
+  AdminPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 12
+    Description: Admin account password (>= 12 chars).
+
+  EngineerPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 12
+    Description: Engineer account password (>= 12 chars).
+
+  PgAdminPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 12
+    Description: PostgreSQL administrator password (>= 12 chars).
+
+  TaskCpu:
+    Type: String
+    Default: '4096'
+    AllowedValues: ['1024', '2048', '4096', '8192', '16384']
+    Description: Fargate task vCPU units (1024 = 1 vCPU). Shared by platform + Caddy.
+
+  TaskMemory:
+    Type: String
+    Default: '8192'
+    Description: Fargate task memory (MiB). Must be a valid pairing with TaskCpu.
+
+  DbInstanceClass:
+    Type: String
+    Default: db.t3.small
+    Description: RDS PostgreSQL instance class.
+
+  DbAllocatedStorage:
+    Type: Number
+    Default: 32
+    MinValue: 20
+    Description: RDS PostgreSQL storage (GiB).
+
+  DbEngineVersion:
+    Type: String
+    Default: '16'
+    Description: PostgreSQL major version.
+
+  CatalogAuth:
+    Type: String
+    Default: password
+    AllowedValues: [password, iam]
+    Description: >-
+      How the control plane signs in to the catalog database. password: the
+      dfadmin URL from Secrets Manager. iam: RDS IAM authentication with the
+      platform task role (database user dfplatform, no password in the URL;
+      plan 6b.6). iam is for a NEW deployment only: an existing deployment's
+      catalog tables belong to dfadmin, and the catalog-init step refuses to
+      continue rather than start a control plane that cannot read them.
+
+  DbBackupRetentionDays:
+    Type: Number
+    Default: 7
+    MinValue: 0
+    MaxValue: 35
+    Description: >-
+      RDS automated-backup retention in days (0 disables backups). Default 7 for
+      production. Set 0 on AWS Free Tier accounts, whose plan caps the retention
+      period below 7 ("backup retention period exceeds the maximum available to
+      free tier customers").
+
+  EnableHttps:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: >-
+      Front the console/API with a Caddy sidecar terminating HTTPS. true for
+      cloud; false exposes plain HTTP (console 3031, control plane 3000).
+
+  CustomDomain:
+    Type: String
+    Default: ''
+    Description: >-
+      Custom domain for a trusted Let's Encrypt certificate. Point its DNS
+      (CNAME) at the load balancer DNS after first deploy. Empty = use the load
+      balancer DNS name with Caddy's internal cert (browser warning; curl -k).
+
+  # ===========================================================================
+  # NOTE - TLS certificates on AWS vs Azure (READ BEFORE CHANGING THE CERT PATH)
+  # ===========================================================================
+  # Azure Container Apps hands every app a free managed-TLS subdomain
+  # (`<app>.<region>.azurecontainer.io`) signed by a wildcard cert Azure owns, at
+  # no cost and with no domain of your own. AWS has NO equivalent: there is no AWS
+  # service that gives a container a free trusted HTTPS name.
+  #
+  # Consequences for THIS template:
+  #   - With CustomDomain EMPTY (the default), Caddy uses its INTERNAL (self-signed)
+  #     CA (`--internal-certs`). Browsers/clients see an untrusted-cert warning and
+  #     must skip verification (curl -k, driver "trust server certificate"). This is
+  #     the "no SSL certificate" state; it is a deliberate no-domain fallback, NOT a
+  #     match for Azure's free managed cert.
+  #   - AWS Certificate Manager (ACM) issues free public certs, but they CANNOT be
+  #     installed on a container/node: ACM never releases the private key, so an ACM
+  #     cert can only terminate TLS at an AWS load balancer (ALB/NLB/CloudFront) and
+  #     only for a domain you already own + validate. It does not help a self-hosted
+  #     TLS endpoint and does not issue for a bare IP or an amazonaws.com name.
+  #
+  # To get REAL trusted certs (the Azure-equivalent), you MUST bring your own
+  # domain: set CustomDomain, put the zone in Route53, and Caddy fetches a free
+  # Let's Encrypt cert for it (HTTP-01 through the NLB). Workers need no
+  # certificate: they accept no connection and reach the control plane on the
+  # internal NLB. Until a domain is supplied, the platform runs on a self-signed
+  # certificate by design.
+  # ===========================================================================
+
+  CaddyImage:
+    Type: String
+    Default: caddy:2.8-alpine
+    Description: Caddy image for the TLS sidecar.
+
+  ComputeImage:
+    Type: String
+    Default: ghcr.io/deltaforge-org/deltaforge-compute:latest
+    Description: DeltaForge Compute (worker) image every worker task runs.
+
+  ComputeCpu:
+    Type: String
+    Default: '2048'
+    AllowedValues: ['1024', '2048', '4096', '8192']
+    Description: Fargate vCPU units per worker task (1024 = 1 vCPU).
+
+  ComputeMemory:
+    Type: String
+    Default: '4096'
+    Description: Fargate memory (MiB) per worker task. Must be a valid pairing with ComputeCpu.
+
+  ComputeEphemeralStorageGiB:
+    Type: Number
+    Default: 50
+    MinValue: 21
+    MaxValue: 200
+    Description: >-
+      Ephemeral disk (GiB) per worker task, the image included. Queries spill
+      here when memory runs short; the node caps all spill at 70% of the free
+      space it finds at start (DELTA_FORGE_SPILL_MAX_BYTES overrides).
+
+  ComputeMinNodes:
+    Type: Number
+    Default: 1
+    MinValue: 0
+    Description: Workers kept while nothing asks for more (the default pool's minimum).
+
+  ComputeMaxNodes:
+    Type: Number
+    Default: 2
+    MinValue: 1
+    MaxValue: 64
+    Description: >-
+      Most workers (the default pool's maximum). Keep it at most the license's
+      node ceiling minus one: a new deployment of the service starts a task
+      before it stops an old one.
+
+  ScalerImage:
+    Type: String
+    Default: ghcr.io/deltaforge-org/deltaforge-scaler:latest
+    Description: delta-forge-scaler image, which sets the worker service's desired count.
+
+  ScaleTargetTokenSecretArn:
+    Type: String
+    Default: ''
+    Description: >-
+      ARN of a Secrets Manager secret holding a personal access token whose one
+      scope is fleet:scale-target (an administrator: POST /api/v1/account/tokens
+      with "scopes": ["fleet:scale-target"]). It can only be made once the
+      control plane is up: leave it empty on the first deployment, then store the
+      token and update the stack with its ARN. Empty runs no scaler, and the
+      worker service keeps ComputeMinNodes.
+
+  VpcCidr:
+    Type: String
+    Default: 10.42.0.0/16
+    Description: CIDR for the VPC created for this deployment.
+
+  # ---- Optional SMTP mailer (mirrors the Bicep smtp* params) ----
+  SmtpHost:
+    Type: String
+    Default: ''
+    Description: SMTP server host. Leave empty to skip mailer configuration (mail is logged).
+  SmtpPort:
+    Type: Number
+    Default: 587
+    Description: SMTP port.
+  SmtpUsername:
+    Type: String
+    Default: ''
+    Description: SMTP username.
+  SmtpPassword:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: SMTP password.
+  MailFrom:
+    Type: String
+    Default: ''
+    Description: From address for outbound mail (defaults to SmtpUsername if empty).
+  MailFromName:
+    Type: String
+    Default: DeltaForge
+    Description: From display name for outbound mail.
+  SmtpStartTls:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Use STARTTLS for SMTP.
+
+  # ------------------- Single sign-on (Amazon Cognito), optional -------------
+  # Leaving SsoCognitoClientId empty deploys the password-only login. Supplying
+  # it (plus the user pool id) makes the platform seed a Cognito identity
+  # provider at boot (identity_seed in delta-forge-control). Register the app
+  # client with callback URL:
+  #   {DELTA_FORGE_PUBLIC_URL}/api/v1/auth/sso/callback
+  SsoCognitoUserPoolId:
+    Type: String
+    Default: ''
+    Description: Cognito user pool id (e.g. eu-west-1_AbCdEf123). Empty disables SSO.
+  SsoCognitoClientId:
+    Type: String
+    Default: ''
+    Description: Cognito app client id for DeltaForge. Empty disables SSO.
+  SsoCognitoClientSecret:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: >-
+      Cognito app client secret. Optional: leave empty when the app client has
+      no secret (PKCE-only public client).
+  SsoCognitoDefaultRole:
+    Type: String
+    Default: DATA_ANALYST
+    Description: Role a first-time SSO user receives when no group mapping matches.
+  SsoCognitoGroupMap:
+    Type: String
+    Default: ''
+    Description: >-
+      Cognito-group-to-role rules, e.g. 'df-admins => ACCOUNTADMIN; * => DATA_ANALYST'.
+      Empty means every just-in-time user gets the default role.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: Core }
+        Parameters: [NamePrefix, Image, RegistryCredentialsArn, LicenseKey]
+      - Label: { default: Seeded accounts }
+        Parameters: [AdminEmail, AdminPassword, EngineerEmail, EngineerPassword]
+      - Label: { default: Platform task }
+        Parameters: [TaskCpu, TaskMemory]
+      - Label: { default: Compute workers }
+        Parameters: [ComputeImage, ComputeCpu, ComputeMemory, ComputeEphemeralStorageGiB, ComputeMinNodes, ComputeMaxNodes, ScalerImage, ScaleTargetTokenSecretArn]
+      - Label: { default: PostgreSQL }
+        Parameters: [DbInstanceClass, DbAllocatedStorage, DbEngineVersion, PgAdminPassword, CatalogAuth]
+      - Label: { default: HTTPS front }
+        Parameters: [EnableHttps, CustomDomain, CaddyImage]
+      - Label: { default: Networking }
+        Parameters: [VpcCidr]
+      - Label: { default: Mailer (optional) }
+        Parameters: [SmtpHost, SmtpPort, SmtpUsername, SmtpPassword, MailFrom, MailFromName, SmtpStartTls]
+      - Label: { default: Single sign-on with Cognito (optional) }
+        Parameters: [SsoCognitoUserPoolId, SsoCognitoClientId, SsoCognitoClientSecret, SsoCognitoDefaultRole, SsoCognitoGroupMap]
+
+Conditions:
+  HttpsEnabled: !Equals [!Ref EnableHttps, 'true']
+  HttpsDisabled: !Not [!Equals [!Ref EnableHttps, 'true']]
+  SmtpConfigured: !Not [!Equals [!Ref SmtpHost, '']]
+  CognitoSsoConfigured: !Not [!Equals [!Ref SsoCognitoClientId, '']]
+  CognitoSsoHasSecret: !And
+    - !Not [!Equals [!Ref SsoCognitoClientId, '']]
+    - !Not [!Equals [!Ref SsoCognitoClientSecret, '']]
+  HasCustomDomain: !Not [!Equals [!Ref CustomDomain, '']]
+  HasMailFrom: !Not [!Equals [!Ref MailFrom, '']]
+  UsePrivateRegistry: !Not [!Equals [!Ref RegistryCredentialsArn, '']]
+  HasLicense: !Not [!Equals [!Ref LicenseKey, '']]
+  CatalogIam: !Equals [!Ref CatalogAuth, iam]
+  CatalogPassword: !Not [!Equals [!Ref CatalogAuth, iam]]
+  HasScaleTargetToken: !Not [!Equals [!Ref ScaleTargetTokenSecretArn, '']]
+
+Resources:
+  # ----------------------------- Networking ---------------------------------
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{ Key: Name, Value: !Sub '${NamePrefix}-vpc' }]
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{ Key: Name, Value: !Sub '${NamePrefix}-igw' }]
+
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [0, !GetAZs '']
+      CidrBlock: !Select [0, !Cidr [!Ref VpcCidr, 4, 8]]
+      MapPublicIpOnLaunch: true
+      Tags: [{ Key: Name, Value: !Sub '${NamePrefix}-public-a' }]
+
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [1, !GetAZs '']
+      CidrBlock: !Select [1, !Cidr [!Ref VpcCidr, 4, 8]]
+      MapPublicIpOnLaunch: true
+      Tags: [{ Key: Name, Value: !Sub '${NamePrefix}-public-b' }]
+
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: !Sub '${NamePrefix}-public-rt' }]
+
+  DefaultPublicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  SubnetARouteAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      SubnetId: !Ref PublicSubnetA
+
+  SubnetBRouteAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      SubnetId: !Ref PublicSubnetB
+
+  # ----------------------------- Security groups ----------------------------
+  ServiceSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: DeltaForge platform task ingress
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - { IpProtocol: '-1', CidrIp: 0.0.0.0/0, Description: All egress }
+      Tags: [{ Key: Name, Value: !Sub '${NamePrefix}-svc-sg' }]
+
+  IngressHttps:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: HttpsEnabled
+    Properties:
+      GroupId: !Ref ServiceSecurityGroup
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      CidrIp: 0.0.0.0/0
+      Description: HTTPS
+
+  IngressHttpRedirect:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: HttpsEnabled
+    Properties:
+      GroupId: !Ref ServiceSecurityGroup
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+      CidrIp: 0.0.0.0/0
+      Description: HTTP (ACME + redirect)
+
+  IngressConsole:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: HttpsDisabled
+    Properties:
+      GroupId: !Ref ServiceSecurityGroup
+      IpProtocol: tcp
+      FromPort: 3031
+      ToPort: 3031
+      CidrIp: 0.0.0.0/0
+      Description: Web console (plain HTTP)
+
+  IngressControlPlane:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: HttpsDisabled
+    Properties:
+      GroupId: !Ref ServiceSecurityGroup
+      IpProtocol: tcp
+      FromPort: 3000
+      ToPort: 3000
+      CidrIp: 0.0.0.0/0
+      Description: Control plane (plain HTTP)
+
+  # The internal control-plane NLB (cp-internal -> cp-tg:3000) health-checks and
+  # forwards to the platform control plane on 3000 from WITHIN the VPC, in BOTH
+  # the HTTPS and plain-HTTP cases. IngressControlPlane above only opens 3000 when
+  # HttpsDisabled, so with HTTPS enabled (the cloud default) the cp-tg health check
+  # cannot reach 3000, the platform task fails ELB health checks and cycles, and
+  # the stack never reaches CREATE_COMPLETE. This rule keeps 3000 open to the VPC
+  # unconditionally (internal only; not exposed publicly).
+  IngressControlPlaneInternal:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref ServiceSecurityGroup
+      IpProtocol: tcp
+      FromPort: 3000
+      ToPort: 3000
+      CidrIp: !Ref VpcCidr
+      Description: Internal control-plane NLB (workers, the scaler, the health check)
+
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: DeltaForge RDS ingress from the platform task
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref ServiceSecurityGroup
+          Description: PostgreSQL from platform task
+      Tags: [{ Key: Name, Value: !Sub '${NamePrefix}-db-sg' }]
+
+  EfsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: DeltaForge EFS ingress from the platform task
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 2049
+          ToPort: 2049
+          SourceSecurityGroupId: !Ref ServiceSecurityGroup
+          Description: NFS from platform task
+      Tags: [{ Key: Name, Value: !Sub '${NamePrefix}-efs-sg' }]
+
+  # ----------------------------- PostgreSQL ---------------------------------
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: DeltaForge catalog subnet group
+      SubnetIds: [!Ref PublicSubnetA, !Ref PublicSubnetB]
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: !Sub '${NamePrefix}-pg'
+      Engine: postgres
+      EngineVersion: !Ref DbEngineVersion
+      DBInstanceClass: !Ref DbInstanceClass
+      AllocatedStorage: !Ref DbAllocatedStorage
+      StorageType: gp3
+      StorageEncrypted: true
+      MasterUsername: dfadmin
+      MasterUserPassword: !Ref PgAdminPassword
+      DBName: deltaforge
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VPCSecurityGroups: [!Ref DbSecurityGroup]
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: !Ref DbBackupRetentionDays
+      DeletionProtection: false
+      # RDS IAM authentication (CatalogAuth=iam): the platform signs in as
+      # dfplatform with a token from its task role. Off for password sign-in,
+      # so an existing deployment's instance is not modified.
+      EnableIAMDatabaseAuthentication: !If [CatalogIam, true, false]
+
+  # ----------------------------- Storage ------------------------------------
+  # Delta/zone table data. EFS/NFS can't do Delta's atomic commit; S3 (object
+  # store) can, and it is durable. The task role grants the engine access; the
+  # bucket URL is an output the operator uses when creating a zone.
+  TablesBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub '${NamePrefix}-tables-${AWS::AccountId}-${AWS::Region}'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  # EFS for /data (config + git workspace clones + engine instance/activation
+  # state under HOME=/data). The container runs as uid/gid 65532 (nonroot).
+  FileSystem:
+    Type: AWS::EFS::FileSystem
+    Properties:
+      Encrypted: true
+      PerformanceMode: generalPurpose
+      ThroughputMode: bursting
+      FileSystemTags: [{ Key: Name, Value: !Sub '${NamePrefix}-data' }]
+
+  MountTargetA:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref FileSystem
+      SubnetId: !Ref PublicSubnetA
+      SecurityGroups: [!Ref EfsSecurityGroup]
+
+  MountTargetB:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref FileSystem
+      SubnetId: !Ref PublicSubnetB
+      SecurityGroups: [!Ref EfsSecurityGroup]
+
+  DataAccessPoint:
+    Type: AWS::EFS::AccessPoint
+    Properties:
+      FileSystemId: !Ref FileSystem
+      PosixUser: { Uid: '65532', Gid: '65532' }
+      RootDirectory:
+        Path: /data
+        CreationInfo: { OwnerUid: '65532', OwnerGid: '65532', Permissions: '0755' }
+
+  CaddyAccessPoint:
+    Type: AWS::EFS::AccessPoint
+    Condition: HttpsEnabled
+    Properties:
+      FileSystemId: !Ref FileSystem
+      PosixUser: { Uid: '0', Gid: '0' }
+      RootDirectory:
+        Path: /caddy
+        CreationInfo: { OwnerUid: '0', OwnerGid: '0', Permissions: '0755' }
+
+  # ----------------------------- Secrets ------------------------------------
+  LicenseSecret:
+    Type: AWS::SecretsManager::Secret
+    Condition: HasLicense
+    Properties:
+      Name: !Sub '${NamePrefix}/license-key'
+      SecretString: !Ref LicenseKey
+
+  AdminPasswordSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub '${NamePrefix}/admin-password'
+      SecretString: !Ref AdminPassword
+
+  EngineerPasswordSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub '${NamePrefix}/engineer-password'
+      SecretString: !Ref EngineerPassword
+
+  # Full catalog connection string, composed from the generated password and the
+  # RDS endpoint, stored as a secret and injected to the task (sslmode=require).
+  # Password sign-in only: with CatalogAuth=iam the URL carries no password and
+  # is plain task environment.
+  DbUrlSecret:
+    Type: AWS::SecretsManager::Secret
+    Condition: CatalogPassword
+    Properties:
+      Name: !Sub '${NamePrefix}/db-url'
+      SecretString: !Sub 'postgres://dfadmin:${PgAdminPassword}@${Database.Endpoint.Address}:5432/deltaforge?sslmode=require'
+
+  # CatalogAuth=iam: the dfadmin password, read ONLY by the catalog-init
+  # container (through the execution role) to create the dfplatform user. The
+  # platform container and its task role never see it.
+  DbAdminPasswordSecret:
+    Type: AWS::SecretsManager::Secret
+    Condition: CatalogIam
+    Properties:
+      Name: !Sub '${NamePrefix}/db-admin-password'
+      SecretString: !Ref PgAdminPassword
+
+  SmtpPasswordSecret:
+    Type: AWS::SecretsManager::Secret
+    Condition: SmtpConfigured
+    Properties:
+      Name: !Sub '${NamePrefix}/smtp-password'
+      SecretString: !Ref SmtpPassword
+
+  # The master secret that seals the catalog's stored credentials
+  # (credentials::sealing), injected as DELTA_FORGE_SECRET_STORE_KEY. Kept on
+  # delete and replacement, as the database's snapshots are: a snapshot's
+  # stored credentials open only with this secret.
+  SecretStoreKeySecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: !Sub '${NamePrefix}/secret-store-key'
+      GenerateSecretString:
+        PasswordLength: 64
+        ExcludePunctuation: true
+        IncludeSpace: false
+
+  CognitoSsoClientSecret:
+    Type: AWS::SecretsManager::Secret
+    Condition: CognitoSsoHasSecret
+    Properties:
+      Name: !Sub '${NamePrefix}/sso-cognito-client-secret'
+      SecretString: !Ref SsoCognitoClientSecret
+
+  # ----------------------------- IAM ----------------------------------------
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+      Policies:
+        - PolicyName: read-secrets
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !If [HasLicense, !Ref LicenseSecret, !Ref 'AWS::NoValue']
+                  - !Ref AdminPasswordSecret
+                  - !Ref EngineerPasswordSecret
+                  - !If [CatalogPassword, !Ref DbUrlSecret, !Ref AWS::NoValue]
+                  - !If [CatalogIam, !Ref DbAdminPasswordSecret, !Ref AWS::NoValue]
+                  - !Ref SecretStoreKeySecret
+                  - !If [SmtpConfigured, !Ref SmtpPasswordSecret, !Ref AWS::NoValue]
+                  - !If [CognitoSsoHasSecret, !Ref CognitoSsoClientSecret, !Ref AWS::NoValue]
+                  - !If [UsePrivateRegistry, !Ref RegistryCredentialsArn, !Ref AWS::NoValue]
+
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: tables-bucket-access
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ['s3:ListBucket', 's3:GetBucketLocation']
+                Resource: !GetAtt TablesBucket.Arn
+              - Effect: Allow
+                Action: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject']
+                Resource: !Sub '${TablesBucket.Arn}/*'
+        # The seeded `awssm` credential storage (backend_type=aws) reads/writes
+        # DATA-SOURCE connection secrets in Secrets Manager at RUNTIME via this
+        # task role (the AwsSecretsManagerStore). The ExecutionRole's
+        # GetSecretValue only covers the container's own startup secrets at
+        # launch; without these the credential-storage "Test" and any stored
+        # data-source credential fail with AccessDenied ("service error").
+        # ListSecrets is not resource-scopable, so it needs Resource '*'; the
+        # mutating/read actions are scoped to the DeltaForge secret namespace
+        # (default prefix "delta-forge", overridable via secrets_manager_prefix).
+        - PolicyName: datasource-secrets
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:ListSecrets
+                Resource: '*'
+              - Effect: Allow
+                Action:
+                  - secretsmanager:GetSecretValue
+                  - secretsmanager:DescribeSecret
+                  - secretsmanager:CreateSecret
+                  - secretsmanager:PutSecretValue
+                  - secretsmanager:UpdateSecret
+                  - secretsmanager:TagResource
+                  - secretsmanager:DeleteSecret
+                Resource: !Sub 'arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:delta-forge*'
+        # CatalogAuth=iam: sign in to the catalog as dfplatform with an RDS IAM
+        # token (delta-forge-bootstrap/src/db_auth.rs, mode rds-iam).
+        - !If
+          - CatalogIam
+          - PolicyName: catalog-rds-iam
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action: rds-db:connect
+                  Resource: !Sub 'arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${Database.DbiResourceId}/dfplatform'
+          - !Ref AWS::NoValue
+
+  # ----------------------------- Logging ------------------------------------
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/deltaforge/${NamePrefix}'
+      RetentionInDays: 30
+
+  # ----------------------------- ECS ----------------------------------------
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: !Sub '${NamePrefix}-cluster'
+
+  TaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub '${NamePrefix}-platform'
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: !Ref TaskCpu
+      Memory: !Ref TaskMemory
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt TaskRole.Arn
+      RuntimePlatform: { OperatingSystemFamily: LINUX, CpuArchitecture: X86_64 }
+      Volumes:
+        - Name: data
+          EFSVolumeConfiguration:
+            FilesystemId: !Ref FileSystem
+            TransitEncryption: ENABLED
+            AuthorizationConfig: { AccessPointId: !Ref DataAccessPoint, IAM: DISABLED }
+        - !If
+          - HttpsEnabled
+          - Name: caddy
+            EFSVolumeConfiguration:
+              FilesystemId: !Ref FileSystem
+              TransitEncryption: ENABLED
+              AuthorizationConfig: { AccessPointId: !Ref CaddyAccessPoint, IAM: DISABLED }
+          - !Ref AWS::NoValue
+      ContainerDefinitions:
+        # CatalogAuth=iam: before the platform starts, create the catalog's IAM
+        # database user (dfplatform, member of rds_iam, allowed to create the
+        # deltaforge schema) as dfadmin. Idempotent: it runs on every task
+        # start. It refuses, and so the platform never starts, when the
+        # deltaforge schema already exists and belongs to another role (an
+        # existing deployment switched to iam): that control plane could not
+        # read its own catalog. The dfadmin password reaches only this container.
+        - !If
+          - CatalogIam
+          - Name: catalog-init
+            Image: !Sub 'public.ecr.aws/docker/library/postgres:${DbEngineVersion}-alpine'
+            Essential: false
+            Environment:
+              - { Name: PGHOST, Value: !GetAtt Database.Endpoint.Address }
+              - { Name: PGPORT, Value: '5432' }
+              - { Name: PGDATABASE, Value: deltaforge }
+              - { Name: PGUSER, Value: dfadmin }
+              - { Name: PGSSLMODE, Value: require }
+              - { Name: PGCONNECT_TIMEOUT, Value: '10' }
+            Secrets:
+              - { Name: PGPASSWORD, ValueFrom: !Ref DbAdminPasswordSecret }
+            EntryPoint: ['sh', '-c']
+            Command:
+              - |
+                set -eu
+                tries=0
+                until pg_isready -q; do
+                  tries=$((tries + 1))
+                  if [ "$tries" -ge 60 ]; then
+                    echo "catalog-init: the catalog database at $PGHOST did not answer within 120 s" >&2
+                    exit 1
+                  fi
+                  sleep 2
+                done
+                psql -v ON_ERROR_STOP=1 -q <<'SQL'
+                DO $init$
+                BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dfplatform') THEN
+                    CREATE ROLE dfplatform LOGIN;
+                  END IF;
+                  IF EXISTS (
+                    SELECT 1 FROM pg_namespace n JOIN pg_roles r ON r.oid = n.nspowner
+                    WHERE n.nspname = 'deltaforge' AND r.rolname <> 'dfplatform'
+                  ) THEN
+                    RAISE EXCEPTION 'The catalog schema deltaforge already exists and belongs to another role. CatalogAuth=iam is for a new deployment; keep CatalogAuth=password for this one.';
+                  END IF;
+                END
+                $init$;
+                GRANT rds_iam TO dfplatform;
+                GRANT CONNECT, CREATE, TEMPORARY ON DATABASE deltaforge TO dfplatform;
+                SQL
+                echo "catalog-init: dfplatform can sign in with RDS IAM"
+            LogConfiguration:
+              LogDriver: awslogs
+              Options:
+                awslogs-group: !Ref LogGroup
+                awslogs-region: !Ref AWS::Region
+                awslogs-stream-prefix: catalog-init
+          - !Ref AWS::NoValue
+        - Name: platform
+          Image: !Ref Image
+          Essential: true
+          RepositoryCredentials: !If
+            - UsePrivateRegistry
+            - { CredentialsParameter: !Ref RegistryCredentialsArn }
+            - !Ref AWS::NoValue
+          DependsOn: !If
+            - CatalogIam
+            - [{ ContainerName: catalog-init, Condition: SUCCESS }]
+            - !Ref AWS::NoValue
+          MountPoints:
+            - { SourceVolume: data, ContainerPath: /data, ReadOnly: false }
+          PortMappings:
+            - { ContainerPort: 3000, Protocol: tcp }
+            - { ContainerPort: 3031, Protocol: tcp }
+          Environment:
+            - { Name: DELTA_FORGE_ADMIN_EMAIL, Value: !Ref AdminEmail }
+            - { Name: DELTA_FORGE_ENGINEER_EMAIL, Value: !Ref EngineerEmail }
+            - { Name: DELTA_FORGE_ACTIVATE_ON_BOOT, Value: '1' }
+            # Compute is not in this task: the worker service (ComputeService)
+            # runs it, held at the replica target this control plane publishes by
+            # delta-forge-scaler (ScalerService). The control plane starts and
+            # stops nothing and calls no AWS API for compute.
+            - { Name: DELTA_FORGE_COMPUTE_AUTOSPAWN, Value: '0' }
+            # Compute nodes resolve the references their tokens carry from
+            # Secrets Manager under delta-forge-node/ with their task role; the
+            # data secrets live there, never in a token
+            # (credentials::node_store). This role writes them (datasource-secrets).
+            - { Name: DELTA_FORGE_NODE_SECRETS, Value: !Sub 'awssm:${AWS::Region}:delta-forge-node' }
+            - { Name: DELTA_FORGE_SCALING_BACKEND, Value: platform }
+            - { Name: DELTA_FORGE_SCALING_MIN_NODES, Value: !Ref ComputeMinNodes }
+            - { Name: DELTA_FORGE_SCALING_MAX_NODES, Value: !Ref ComputeMaxNodes }
+            # The one identity the default pool admits (E13): the worker tasks'
+            # role, proven by a signed sts:GetCallerIdentity.
+            - Name: DELTA_FORGE_POOL_IDENTITIES
+              Value: !Sub '{"default": ["aws:${AWS::AccountId}:${NamePrefix}-compute"]}'
+            # Cloud license auto-provisioning: when no LicenseKey is set, bootstrap
+            # presigns sts:GetCallerIdentity with the task role and exchanges it at
+            # the console for a Community key. GetCallerIdentity needs no IAM grant.
+            - { Name: DELTA_FORGE_CLOUD, Value: aws }
+            - { Name: DELTA_FORGE_CONSOLE_URL, Value: !Ref ConsoleUrl }
+            - Name: DELTA_FORGE_PUBLIC_URL
+              Value: !If
+                - HttpsEnabled
+                - !If
+                  - HasCustomDomain
+                  - !Sub 'https://${CustomDomain}'
+                  - !Sub 'https://${LoadBalancer.DNSName}'
+                - !Sub 'http://${LoadBalancer.DNSName}:3031'
+            - { Name: AWS_REGION, Value: !Ref AWS::Region }
+            # The catalog's stored credentials are sealed under the master
+            # secret injected below (Secrets: DELTA_FORGE_SECRET_STORE_KEY),
+            # which lives in Secrets Manager, never in the catalog.
+            - { Name: DELTA_FORGE_SECRET_STORE, Value: 'env:DELTA_FORGE_SECRET_STORE_KEY' }
+            # CatalogAuth=iam: the catalog URL names dfplatform and no password;
+            # each new pooled connection signs in with an RDS IAM token minted
+            # from the task role (plan 6b.6).
+            - !If
+              - CatalogIam
+              - { Name: DELTA_FORGE_DB_AUTH, Value: rds-iam }
+              - !Ref AWS::NoValue
+            - !If
+              - CatalogIam
+              - Name: DELTA_FORGE_DB_URL
+                Value: !Sub 'postgres://dfplatform@${Database.Endpoint.Address}:5432/deltaforge?sslmode=require'
+              - !Ref AWS::NoValue
+            # Path-less zones default their table storage to the provisioned S3
+            # bucket instead of local/EFS disk, so Delta tables persist in the
+            # object store automatically (no need to paste the bucket URL when
+            # creating a zone). Mirrors DELTA_FORGE_DEFAULT_STORAGE_ROOT on Azure.
+            # Read by delta_forge_io::app_paths::default_zone_storage_root.
+            - { Name: DELTA_FORGE_DEFAULT_STORAGE_ROOT, Value: !Sub 's3://${TablesBucket}' }
+            # Post-deploy catalog seed (api::storage_seed, AWS mode): on first
+            # boot the server creates an IAM-role Credential Storage (Secrets
+            # Manager), an `objectstore` S3 connection to this bucket, and an
+            # `objectstore` zone bound to that connection. Region comes from AWS_REGION
+            # above. Mirrors DELTA_FORGE_SEED_STORAGE_ACCOUNT on Azure.
+            - { Name: DELTA_FORGE_SEED_S3_BUCKET, Value: !Ref TablesBucket }
+            - !If
+              - SmtpConfigured
+              - { Name: DELTA_FORGE_MAIL_PROVIDER, Value: smtp }
+              - !Ref AWS::NoValue
+            - !If
+              - SmtpConfigured
+              - { Name: DELTA_FORGE_MAIL_FROM, Value: !If [HasMailFrom, !Ref MailFrom, !Ref SmtpUsername] }
+              - !Ref AWS::NoValue
+            - !If
+              - SmtpConfigured
+              - { Name: DELTA_FORGE_MAIL_FROM_NAME, Value: !Ref MailFromName }
+              - !Ref AWS::NoValue
+            - !If
+              - SmtpConfigured
+              - { Name: DELTA_FORGE_SMTP_HOST, Value: !Ref SmtpHost }
+              - !Ref AWS::NoValue
+            - !If
+              - SmtpConfigured
+              - { Name: DELTA_FORGE_SMTP_PORT, Value: !Ref SmtpPort }
+              - !Ref AWS::NoValue
+            - !If
+              - SmtpConfigured
+              - { Name: DELTA_FORGE_SMTP_USERNAME, Value: !Ref SmtpUsername }
+              - !Ref AWS::NoValue
+            - !If
+              - SmtpConfigured
+              - { Name: DELTA_FORGE_SMTP_STARTTLS, Value: !Ref SmtpStartTls }
+              - !Ref AWS::NoValue
+            # Single sign-on (Cognito). Region is already provided via
+            # AWS_REGION above, which identity_env falls back to.
+            - !If
+              - CognitoSsoConfigured
+              - { Name: DELTA_FORGE_SSO_COGNITO_USER_POOL_ID, Value: !Ref SsoCognitoUserPoolId }
+              - !Ref AWS::NoValue
+            - !If
+              - CognitoSsoConfigured
+              - { Name: DELTA_FORGE_SSO_COGNITO_CLIENT_ID, Value: !Ref SsoCognitoClientId }
+              - !Ref AWS::NoValue
+            - !If
+              - CognitoSsoConfigured
+              - { Name: DELTA_FORGE_SSO_COGNITO_DEFAULT_ROLE, Value: !Ref SsoCognitoDefaultRole }
+              - !Ref AWS::NoValue
+            - !If
+              - CognitoSsoConfigured
+              - { Name: DELTA_FORGE_SSO_COGNITO_GROUP_MAP, Value: !Ref SsoCognitoGroupMap }
+              - !Ref AWS::NoValue
+          Secrets:
+            - !If
+              - CatalogPassword
+              - { Name: DELTA_FORGE_DB_URL, ValueFrom: !Ref DbUrlSecret }
+              - !Ref AWS::NoValue
+            - { Name: DELTA_FORGE_SECRET_STORE_KEY, ValueFrom: !Ref SecretStoreKeySecret }
+            # No node join secret: each worker joins with the workers' task
+            # role, proven by a signed sts:GetCallerIdentity (plan 6b.4).
+            - !If
+              - HasLicense
+              - { Name: DELTA_FORGE_LICENSE_KEY, ValueFrom: !Ref LicenseSecret }
+              - !Ref 'AWS::NoValue'
+            - { Name: DELTA_FORGE_ADMIN_PASSWORD, ValueFrom: !Ref AdminPasswordSecret }
+            - { Name: DELTA_FORGE_ENGINEER_PASSWORD, ValueFrom: !Ref EngineerPasswordSecret }
+            - !If
+              - SmtpConfigured
+              - { Name: DELTA_FORGE_SMTP_PASSWORD, ValueFrom: !Ref SmtpPasswordSecret }
+              - !Ref AWS::NoValue
+            - !If
+              - CognitoSsoHasSecret
+              - { Name: DELTA_FORGE_SSO_COGNITO_CLIENT_SECRET, ValueFrom: !Ref CognitoSsoClientSecret }
+              - !Ref AWS::NoValue
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: platform
+        - !If
+          - HttpsEnabled
+          - Name: caddy
+            Image: !Ref CaddyImage
+            Essential: true
+            DependsOn:
+              - { ContainerName: platform, Condition: START }
+            # Real HTTPS for the console. Custom domain -> trusted Let's Encrypt;
+            # bare LB DNS -> Caddy internal cert (avoids LE rate limits / no domain).
+            #
+            # Path-split reverse proxy, NOT a single catch-all to :3031. Two
+            # owners share the front door:
+            #   :3000 control plane -> the /api/v1 REST API (statements and
+            #                          ingests included: it chooses the compute
+            #                          node and relays the answer) AND the RFC
+            #                          8628 /device login page
+            #   :3031 web bridge    -> the SPA + assets + /api/invoke
+            # Routing every path to :3031 sends the browser's direct /api/v1 calls
+            # and device login to the SPA (200 text/html -> JSON parse / login
+            # breaks). So /api/v1 and /device (@cp) go to :3000 and everything
+            # else to :3031. flush_interval -1 passes result frames and
+            # keep-alive pulses on as they arrive instead of buffering them. The
+            # Caddyfile is written to the persisted /data mount, then Caddy runs
+            # against it.
+            EntryPoint: ['sh', '-c']
+            Command:
+              - !If
+                - HasCustomDomain
+                - !Sub |
+                    cat > /data/Caddyfile <<'CADDY'
+                    {
+                    }
+                    ${CustomDomain} {
+                    	@cp path /api/v1/* /device /device/*
+                    	handle @cp {
+                    		reverse_proxy localhost:3000 {
+                    			flush_interval -1
+                    		}
+                    	}
+                    	handle {
+                    		reverse_proxy localhost:3031
+                    	}
+                    }
+                    CADDY
+                    exec caddy run --config /data/Caddyfile --adapter caddyfile
+                - !Sub |
+                    cat > /data/Caddyfile <<'CADDY'
+                    {
+                    	local_certs
+                    }
+                    ${LoadBalancer.DNSName} {
+                    	@cp path /api/v1/* /device /device/*
+                    	handle @cp {
+                    		reverse_proxy localhost:3000 {
+                    			flush_interval -1
+                    		}
+                    	}
+                    	handle {
+                    		reverse_proxy localhost:3031
+                    	}
+                    }
+                    CADDY
+                    exec caddy run --config /data/Caddyfile --adapter caddyfile
+            PortMappings:
+              - { ContainerPort: 443, Protocol: tcp }
+              - { ContainerPort: 80, Protocol: tcp }
+            MountPoints:
+              - { SourceVolume: caddy, ContainerPath: /data, ReadOnly: false }
+            LogConfiguration:
+              LogDriver: awslogs
+              Options:
+                awslogs-group: !Ref LogGroup
+                awslogs-region: !Ref AWS::Region
+                awslogs-stream-prefix: caddy
+          - !Ref AWS::NoValue
+
+  # ----------------------------- Load balancer ------------------------------
+  # Network LB gives a stable public DNS name in front of the Fargate task ENI
+  # (which gets a fresh IP on every restart). Caddy/the console terminate TLS.
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: !Sub '${NamePrefix}-nlb'
+      Type: network
+      Scheme: internet-facing
+      Subnets: [!Ref PublicSubnetA, !Ref PublicSubnetB]
+      LoadBalancerAttributes:
+        - { Key: load_balancing.cross_zone.enabled, Value: 'true' }
+
+  TargetGroupPrimary:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: !Sub '${NamePrefix}-tg-primary'
+      VpcId: !Ref Vpc
+      Protocol: TCP
+      Port: !If [HttpsEnabled, 443, 3031]
+      TargetType: ip
+      HealthCheckProtocol: TCP
+
+  ListenerPrimary:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Protocol: TCP
+      Port: !If [HttpsEnabled, 443, 3031]
+      DefaultActions:
+        - { Type: forward, TargetGroupArn: !Ref TargetGroupPrimary }
+
+  TargetGroupSecondary:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: !Sub '${NamePrefix}-tg-secondary'
+      VpcId: !Ref Vpc
+      Protocol: TCP
+      Port: !If [HttpsEnabled, 80, 3000]
+      TargetType: ip
+      HealthCheckProtocol: TCP
+
+  ListenerSecondary:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Protocol: TCP
+      Port: !If [HttpsEnabled, 80, 3000]
+      DefaultActions:
+        - { Type: forward, TargetGroupArn: !Ref TargetGroupSecondary }
+
+  # ----------------------------- Service ------------------------------------
+  Service:
+    Type: AWS::ECS::Service
+    DependsOn:
+      - ListenerPrimary
+      - ListenerSecondary
+      - ComputeRegListener
+      - MountTargetA
+      - MountTargetB
+    Properties:
+      ServiceName: !Sub '${NamePrefix}-platform'
+      Cluster: !Ref Cluster
+      TaskDefinition: !Ref TaskDefinition
+      DesiredCount: 1
+      LaunchType: FARGATE
+      HealthCheckGracePeriodSeconds: 300
+      DeploymentConfiguration:
+        MinimumHealthyPercent: 0
+        MaximumPercent: 100
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: ENABLED
+          Subnets: [!Ref PublicSubnetA, !Ref PublicSubnetB]
+          SecurityGroups: [!Ref ServiceSecurityGroup]
+      LoadBalancers:
+        - ContainerName: !If [HttpsEnabled, caddy, platform]
+          ContainerPort: !If [HttpsEnabled, 443, 3031]
+          TargetGroupArn: !Ref TargetGroupPrimary
+        - ContainerName: !If [HttpsEnabled, caddy, platform]
+          ContainerPort: !If [HttpsEnabled, 80, 3000]
+          TargetGroupArn: !Ref TargetGroupSecondary
+        # Internal path: the control-plane port 3000 behind the internal-only
+        # ComputeRegNlb, which the workers and the scaler reach over plain HTTP
+        # inside the VPC (self-signed public HTTPS is unverifiable to them).
+        - ContainerName: platform
+          ContainerPort: 3000
+          TargetGroupArn: !Ref ComputeRegTargetGroup
+
+  # ==========================================================================
+  # Compute workers (docs/design/compute-single-entry-plan.md 4.17)
+  # --------------------------------------------------------------------------
+  # One ECS service for the default pool with no load balancer: a worker polls
+  # the control plane for work and uploads its answers over connections it
+  # opens itself, and accepts none. delta-forge-scaler (below) sets the
+  # service's desired count to the target the control plane publishes; ECS
+  # chooses which task stops on a lower count, and the target never falls while
+  # any worker holds work, so the one it stops is idle.
+  #
+  # Every worker joins with the workers' task role (plan 6b.4, E13): the node
+  # signs an sts:GetCallerIdentity, the control plane forwards it to STS and
+  # admits the role for the default pool only (DELTA_FORGE_POOL_IDENTITIES). No
+  # join secret exists. Each start names itself
+  # worker::default:<hostname>-<start id> (E13, L3).
+  #
+  # TLS: no domain => the public endpoint is self-signed, which the compute
+  # client cannot verify, so workers and the scaler reach the control plane over
+  # PLAIN HTTP on the internal-only ComputeRegNlb inside the VPC. Supplying
+  # CustomDomain makes the public endpoint trusted (see the CustomDomain note).
+  # ==========================================================================
+
+  # Internal-only NLB exposing the control-plane API (:3000) inside the VPC.
+  ComputeRegNlb:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: !Sub '${NamePrefix}-cp-internal'
+      Type: network
+      Scheme: internal
+      Subnets: [!Ref PublicSubnetA, !Ref PublicSubnetB]
+      LoadBalancerAttributes:
+        - { Key: load_balancing.cross_zone.enabled, Value: 'true' }
+
+  ComputeRegTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: !Sub '${NamePrefix}-cp-tg'
+      VpcId: !Ref Vpc
+      Protocol: TCP
+      Port: 3000
+      TargetType: ip
+      HealthCheckProtocol: TCP
+
+  ComputeRegListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref ComputeRegNlb
+      Protocol: TCP
+      Port: 3000
+      DefaultActions:
+        - { Type: forward, TargetGroupArn: !Ref ComputeRegTargetGroup }
+
+  # Workers and the scaler accept no connection; they only connect out.
+  ComputeSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: DeltaForge compute workers and scaler (outbound only)
+      VpcId: !Ref Vpc
+
+  ComputeLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/deltaforge/${NamePrefix}-compute'
+      RetentionInDays: 30
+
+  ComputeExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Effect: Allow, Principal: { Service: ecs-tasks.amazonaws.com }, Action: sts:AssumeRole }
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+      # A worker reads no secret; the scaler reads its token; either may need a
+      # private registry's credentials.
+      Policies:
+        - !If
+          - HasScaleTargetToken
+          - PolicyName: read-scale-target-token
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action: secretsmanager:GetSecretValue
+                  Resource: !Ref ScaleTargetTokenSecretArn
+          - !Ref 'AWS::NoValue'
+        - !If
+          - UsePrivateRegistry
+          - PolicyName: read-registry-credentials
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action: secretsmanager:GetSecretValue
+                  Resource: !Ref RegistryCredentialsArn
+          - !Ref 'AWS::NoValue'
+
+  # The workers' identity: the role every worker joins with, and its table access.
+  # Named, so the control plane can be told it (DELTA_FORGE_POOL_IDENTITIES).
+  ComputeTaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${NamePrefix}-compute'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Effect: Allow, Principal: { Service: ecs-tasks.amazonaws.com }, Action: sts:AssumeRole }
+      Policies:
+        - PolicyName: tables-bucket-access
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - { Effect: Allow, Action: ['s3:ListBucket', 's3:GetBucketLocation'], Resource: !GetAtt TablesBucket.Arn }
+              - { Effect: Allow, Action: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'], Resource: !Sub '${TablesBucket.Arn}/*' }
+        # The node resolves the references its tokens carry from the node
+        # secret store (DELTA_FORGE_NODE_SECRETS): read only, that prefix only.
+        - PolicyName: node-secrets-read
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Sub 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:delta-forge-node/*'
+
+  ComputeTaskDef:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub '${NamePrefix}-compute'
+      Cpu: !Ref ComputeCpu
+      Memory: !Ref ComputeMemory
+      # Room for query spill (plan 0.3c): the node spills under
+      # DELTA_FORGE_SPILL_DIR and caps all spill at 70% of that folder's free
+      # space at start, so the task's disk never fills.
+      EphemeralStorage:
+        SizeInGiB: !Ref ComputeEphemeralStorageGiB
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      ExecutionRoleArn: !GetAtt ComputeExecutionRole.Arn
+      TaskRoleArn: !GetAtt ComputeTaskRole.Arn
+      ContainerDefinitions:
+        - Name: compute
+          Image: !Ref ComputeImage
+          Essential: true
+          # Above the node's own drain (DELTA_FORGE_DRAIN_SECS): Fargate allows at
+          # most 120 s between SIGTERM and SIGKILL (plan 6.3).
+          StopTimeout: 120
+          RepositoryCredentials: !If
+            - UsePrivateRegistry
+            - { CredentialsParameter: !Ref RegistryCredentialsArn }
+            - !Ref 'AWS::NoValue'
+          Environment:
+            - { Name: CONTROL_PLANE_URL, Value: !Sub 'http://${ComputeRegNlb.DNSName}:3000/api/v1' }
+            - { Name: DELTA_FORGE_POOL, Value: default }
+            - { Name: DELTA_FORGE_NODE_IDENTITY_PLATFORM, Value: aws }
+            # Where the node resolves its references (node-secrets-read above).
+            - { Name: DELTA_FORGE_NODE_SECRETS, Value: !Sub 'awssm:${AWS::Region}:delta-forge-node' }
+            - { Name: DELTA_FORGE_DRAIN_SECS, Value: '100' }
+            # The node's health listener, inside the task only.
+            - { Name: BIND_HOST, Value: '0.0.0.0' }
+            - { Name: BIND_PORT, Value: '3031' }
+            - { Name: HOME, Value: '/tmp' }
+            - { Name: DELTA_FORGE_SPILL_DIR, Value: '/tmp/delta-forge-spill' }
+            - { Name: AWS_REGION, Value: !Ref AWS::Region }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref ComputeLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: compute
+
+  ComputeService:
+    Type: AWS::ECS::Service
+    DependsOn: [ComputeRegListener, Service]
+    Properties:
+      ServiceName: !Sub '${NamePrefix}-compute'
+      Cluster: !Ref Cluster
+      TaskDefinition: !Ref ComputeTaskDef
+      # No DesiredCount: ECS starts a new service at one task and the scaler
+      # owns the count from then on, so a stack update never resets it while
+      # workers serve.
+      LaunchType: FARGATE
+      # A new task is started before an old one stops, so an upgrade cuts no
+      # query (the license must allow the one extra node).
+      DeploymentConfiguration: { MinimumHealthyPercent: 100, MaximumPercent: 200 }
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: ENABLED
+          Subnets: [!Ref PublicSubnetA, !Ref PublicSubnetB]
+          SecurityGroups: [!Ref ComputeSecurityGroup]
+
+  # ----------------------------- The applier -------------------------------
+  # delta-forge-scaler: reads the default pool's target every 15 s with the
+  # fleet:scale-target token, sets the worker service's desired count up at
+  # once and down only after the target has been lower for five minutes, and
+  # changes nothing while no target is published. Its role may describe and
+  # update the worker service and nothing else.
+  ScalerTaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Effect: Allow, Principal: { Service: ecs-tasks.amazonaws.com }, Action: sts:AssumeRole }
+      Policies:
+        - PolicyName: set-worker-count
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [ecs:DescribeServices, ecs:UpdateService]
+                Resource: !Sub 'arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/${Cluster}/${NamePrefix}-compute'
+
+  ScalerTaskDef:
+    Type: AWS::ECS::TaskDefinition
+    Condition: HasScaleTargetToken
+    Properties:
+      Family: !Sub '${NamePrefix}-scaler'
+      Cpu: '256'
+      Memory: '512'
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      ExecutionRoleArn: !GetAtt ComputeExecutionRole.Arn
+      TaskRoleArn: !GetAtt ScalerTaskRole.Arn
+      ContainerDefinitions:
+        - Name: scaler
+          Image: !Ref ScalerImage
+          Essential: true
+          RepositoryCredentials: !If
+            - UsePrivateRegistry
+            - { CredentialsParameter: !Ref RegistryCredentialsArn }
+            - !Ref 'AWS::NoValue'
+          Environment:
+            - { Name: CONTROL_PLANE_URL, Value: !Sub 'http://${ComputeRegNlb.DNSName}:3000/api/v1' }
+            - { Name: DELTA_FORGE_SCALER_BACKEND, Value: ecs }
+            - { Name: DELTA_FORGE_SCALER_POOLS, Value: !Sub 'default=${NamePrefix}-compute' }
+            - { Name: DELTA_FORGE_ECS_CLUSTER, Value: !Ref Cluster }
+            - { Name: AWS_REGION, Value: !Ref AWS::Region }
+          Secrets:
+            - { Name: DELTA_FORGE_SCALE_TARGET_TOKEN, ValueFrom: !Ref ScaleTargetTokenSecretArn }
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref ComputeLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: scaler
+
+  ScalerService:
+    Type: AWS::ECS::Service
+    Condition: HasScaleTargetToken
+    DependsOn: [ComputeService]
+    Properties:
+      ServiceName: !Sub '${NamePrefix}-scaler'
+      Cluster: !Ref Cluster
+      TaskDefinition: !Ref ScalerTaskDef
+      DesiredCount: 1
+      LaunchType: FARGATE
+      # One scaler at a time: the old task stops before the new one starts.
+      DeploymentConfiguration: { MinimumHealthyPercent: 0, MaximumPercent: 100 }
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: ENABLED
+          Subnets: [!Ref PublicSubnetA, !Ref PublicSubnetB]
+          SecurityGroups: [!Ref ComputeSecurityGroup]
+
+# ---------------------------------------------------------------------------
+# Outputs
+# ---------------------------------------------------------------------------
+Outputs:
+  ConsoleUrl:
+    Description: DeltaForge web console / API URL.
+    Value: !If
+      - HttpsEnabled
+      - !If [HasCustomDomain, !Sub 'https://${CustomDomain}', !Sub 'https://${LoadBalancer.DNSName}']
+      - !Sub 'http://${LoadBalancer.DNSName}:3031'
+  LoadBalancerDns:
+    Description: Stable load balancer DNS name (point a custom-domain CNAME here).
+    Value: !GetAtt LoadBalancer.DNSName
+  PostgresEndpoint:
+    Description: RDS PostgreSQL endpoint.
+    Value: !GetAtt Database.Endpoint.Address
+  TablesBucketZoneRoot:
+    Description: S3 zone root to use when creating Delta/zone storage.
+    Value: !Sub 's3://${TablesBucket}'
+  AdminEmail:
+    Description: Seeded admin login.
+    Value: !Ref AdminEmail
+  SecretsPrefix:
+    Description: Secrets Manager name prefix holding the generated secrets.
+    Value: !Sub '${NamePrefix}/'
+  ComputeService:
+    Description: The ECS service of the default pool's workers.
+    Value: !Sub '${NamePrefix}-compute'
+  EnableScaling:
+    Description: How to turn scaling on.
+    Value: >-
+      As an administrator create a personal access token with the one scope
+      fleet:scale-target, store it in Secrets Manager, and update the stack with
+      ScaleTargetTokenSecretArn set to its ARN.
