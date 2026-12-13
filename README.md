@@ -197,6 +197,17 @@ gpg --verify deltaforge-cli-<version>-<platform>.tar.gz.sig \
 
 ---
 
+## Architecture
+
+DeltaForge's architecture is drawn in the [C4 model](https://c4model.com), one question a diagram and a handful of
+elements each: who uses it and what it relies on, its clients and its core, the control plane, a compute node and
+the MCP server from inside, how a statement, a sign-in, a pipeline run and a scale-out move through them, and its
+deployment on Azure. Start at [docs/architecture](docs/architecture/README.md).
+
+[![System Context diagram for DeltaForge: the people and tools that use it](docs/architecture/svg/system-context.svg)](docs/architecture/system-context.md)
+
+---
+
 ## Links
 
 ### Top-level
@@ -207,6 +218,7 @@ gpg --verify deltaforge-cli-<version>-<platform>.tar.gz.sig \
 | Install        | [deltaforge.org/pages/install.html](https://deltaforge.org/pages/install.html)               |
 | Features       | [deltaforge.org/pages/features.html](https://deltaforge.org/pages/features.html)             |
 | Architecture   | [deltaforge.org/pages/architecture.html](https://deltaforge.org/pages/architecture.html)     |
+| C4 diagrams    | [docs/architecture](docs/architecture/README.md)                                             |
 | Documentation  | [docs.deltaforge.org](https://docs.deltaforge.org)                                           |
 | Console        | [console.deltaforge.org](https://console.deltaforge.org)                                     |
 | Pricing        | [deltaforge.org/pages/pricing.html](https://deltaforge.org/pages/pricing.html)               |
