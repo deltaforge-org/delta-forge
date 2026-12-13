@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-labelledby="title desc" font-family="&#x27;Segoe UI&#x27;, &#x27;Helvetica Neue&#x27;, Helvetica, Arial, sans-serif">
+<title id="title">DeltaForge: Container diagram for DeltaForge: the control plane, the compute nodes and the data</title>
+<desc id="desc">The clients call the control plane at the top. It keeps the catalog and the secrets on the right; the compute nodes below do the work and reach the data on both sides.</desc>
+<defs><marker id="arrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L12,6 L0,11 z" fill="#7D8590"/></marker><symbol id="i-lucide-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol><symbol id="i-lucide-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol><symbol id="i-lucide-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></symbol><symbol id="i-lucide-hard-drive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/></symbol><symbol id="i-lucide-key-round" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></symbol><symbol id="i-lucide-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol><symbol id="i-lucide-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol></defs>
+<rect width="1600" height="900" fill="#0D1117"/>
+<rect x="48" y="34" width="161.6" height="22" rx="11" fill="#12253D"/>
+<text x="128.8" y="49.5" font-size="11.5" fill="#58A6FF" font-weight="bold" text-anchor="middle">C4 LEVEL 2 · CONTAINERS</text>
+<text x="48.0" y="92.0" font-size="28" fill="#E6EDF3" font-weight="600" text-anchor="start">Container diagram for DeltaForge: the control plane, the compute nodes and the data</text>
+<text x="48.0" y="120.0" font-size="15" fill="#9DA7B3" font-weight="normal" text-anchor="start">The clients call the control plane at the top. It keeps the catalog and the secrets on the right; the compute nodes below do the work and reach the data on both</text>
+<text x="48.0" y="140.0" font-size="15" fill="#9DA7B3" font-weight="normal" text-anchor="start">sides.</text>
+<polyline points="800.0,295.0 800.0,370.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="980.0,421.2 1190.0,421.2" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="980.0,532.5 1190.0,532.5" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="620.0,510.0 390.0,510.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="800.0,665.0 800.0,570.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="620.0,707.5 390.0,707.5" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="980.0,747.5 1190.0,747.5" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<g><title>Clients: The console&#x27;s web bridge, the VS Code extension, the command line, the MCP server and the ODBC and ADBC drivers, drawn as one where a view is about what happens behind the control plane&#x27;s address.</title>
+<rect x="610.0" y="165.0" width="380.0" height="130.0" rx="12" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<rect x="783.0" y="179.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-users" xlink:href="#i-lucide-users" x="788.0" y="184.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="800.0" y="239.2" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Clients</text>
+<text x="800.0" y="255.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: console bridge, editor, CLI, MCP, drivers]</text>
+<text x="800.0" y="276.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">Every caller of the control plane, each presenting a bearer.</text>
+</g>
+<a href="control-plane.svg" xlink:href="control-plane.svg">
+<g><title>Control plane: Holds the catalog in PostgreSQL, signs people in, builds permission tokens, plans the fleet, schedules pipelines and relays every statement to the compute node it chooses, passing the node&#x27;s frames back unchanged.</title>
+<rect x="620.0" y="370.0" width="360.0" height="200.0" rx="12" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<rect x="783.0" y="411.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-server" xlink:href="#i-lucide-server" x="788.0" y="416.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="800.0" y="471.1" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Control plane</text>
+<text x="800.0" y="487.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: Rust, axum, port 3000]</text>
+<text x="800.0" y="508.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">The one address clients know: sign-in, catalog, grants,</text>
+<text x="800.0" y="524.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">scheduling, statement relay.</text>
+<rect x="896.7" y="361.0" width="75.3" height="18" rx="9" fill="#0D1117" stroke="#58A6FF" stroke-width="1"/>
+<text x="934.4" y="373.6" font-size="10.5" fill="#58A6FF" font-weight="bold" text-anchor="middle">view inside ›</text>
+</g>
+</a>
+<a href="compute-node.svg" xlink:href="compute-node.svg">
+<g><title>Compute nodes: Workers admitted with a key of their own, holding no listener a client reaches. Each takes work from its long poll to the control plane and returns the answer over a sealed upload; the fleet grows and shrinks with the target the control plane publishes.</title>
+<rect x="620.0" y="665.0" width="360.0" height="150.0" rx="12" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<rect x="783.0" y="689.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-cpu" xlink:href="#i-lucide-cpu" x="788.0" y="694.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="800.0" y="749.1" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Compute nodes</text>
+<text x="800.0" y="765.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: Rust, DataFusion]</text>
+<text x="800.0" y="786.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">Run statements and pipelines over the customer&#x27;s storage.</text>
+<rect x="896.7" y="656.0" width="75.3" height="18" rx="9" fill="#0D1117" stroke="#58A6FF" stroke-width="1"/>
+<text x="934.4" y="668.6" font-size="10.5" fill="#58A6FF" font-weight="bold" text-anchor="middle">view inside ›</text>
+</g>
+</a>
+<g><title>Object storage: Each zone is rooted in a storage location the customer owns. Managed tables are Delta (with Iceberg metadata when asked), and the table&#x27;s own log decides its files and its schema; registered files stay where they are.</title>
+<rect x="90.0" y="450.0" width="300.0" height="300.0" rx="12" fill="#6B7280" stroke="#8B929D" stroke-width="1.2"/>
+<rect x="223.0" y="533.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-hard-drive" xlink:href="#i-lucide-hard-drive" x="228.0" y="538.0" width="24.0" height="24.0" color="#4B5563" style="color:#4B5563"/>
+<text x="240.0" y="593.1" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Object storage</text>
+<text x="240.0" y="609.4" font-size="12.0" fill="#E5E7EB" font-weight="normal" text-anchor="middle">[Software System: ADLS Gen2, S3, GCS, local]</text>
+<text x="240.0" y="630.9" font-size="12.5" fill="#E5E7EB" font-weight="normal" text-anchor="middle">The customer&#x27;s storage, where every zone&#x27;s</text>
+<text x="240.0" y="646.9" font-size="12.5" fill="#E5E7EB" font-weight="normal" text-anchor="middle">tables live as Delta and Iceberg, and where</text>
+<text x="240.0" y="662.9" font-size="12.5" fill="#E5E7EB" font-weight="normal" text-anchor="middle">source files land.</text>
+</g>
+<g><title>Catalog database: The control plane&#x27;s store, and only the control plane opens it. It mirrors the tables&#x27; own logs for speed; a Delta or Iceberg table&#x27;s log stays the authority for its files and schema.</title>
+<path d="M1190.0,319.5 A140.0,12.0 0 0 1 1470.0,319.5 L1470.0,460.5 A140.0,12.0 0 0 1 1190.0,460.5 Z" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<path d="M1190.0,319.5 A140.0,12.0 0 0 0 1470.0,319.5" fill="none" stroke="#5A9BDB" stroke-width="1.2"/>
+<rect x="1313.0" y="343.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-database" xlink:href="#i-lucide-database" x="1318.0" y="348.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="1330.0" y="403.1" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Catalog database</text>
+<text x="1330.0" y="419.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: PostgreSQL]</text>
+<text x="1330.0" y="440.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">Users, grants, zones, tables, workspaces,</text>
+<text x="1330.0" y="456.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">pipelines, runs, lineage.</text>
+</g>
+<g><title>Secret store: Secrets are kept in the platform&#x27;s secret store and referenced from the catalog; the control plane hands a node only what a statement&#x27;s permission token grants.</title>
+<path d="M1190.0,507.0 A140.0,12.0 0 0 1 1470.0,507.0 L1470.0,643.0 A140.0,12.0 0 0 1 1190.0,643.0 Z" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<path d="M1190.0,507.0 A140.0,12.0 0 0 0 1470.0,507.0" fill="none" stroke="#5A9BDB" stroke-width="1.2"/>
+<rect x="1313.0" y="528.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-key-round" xlink:href="#i-lucide-key-round" x="1318.0" y="533.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="1330.0" y="588.1" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Secret store</text>
+<text x="1330.0" y="604.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: OS keychain, Azure Key Vault]</text>
+<text x="1330.0" y="625.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">Passwords and connection credentials, by</text>
+<text x="1330.0" y="641.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">reference.</text>
+</g>
+<g><title>Source databases: Databases registered through a connection; their tables are read in place as external tables, with credentials from the vault.</title>
+<rect x="1190.0" y="680.0" width="280.0" height="150.0" rx="12" fill="#6B7280" stroke="#8B929D" stroke-width="1.2"/>
+<rect x="1313.0" y="688.5" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-database" xlink:href="#i-lucide-database" x="1318.0" y="693.5" width="24.0" height="24.0" color="#4B5563" style="color:#4B5563"/>
+<text x="1330.0" y="748.6" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Source databases</text>
+<text x="1330.0" y="764.9" font-size="12.0" fill="#E5E7EB" font-weight="normal" text-anchor="middle">[Software System: SQL Server, PostgreSQL,</text>
+<text x="1330.0" y="779.9" font-size="12.0" fill="#E5E7EB" font-weight="normal" text-anchor="middle">MySQL, Oracle]</text>
+<text x="1330.0" y="801.4" font-size="12.5" fill="#E5E7EB" font-weight="normal" text-anchor="middle">Operational databases read as federated</text>
+<text x="1330.0" y="817.4" font-size="12.5" fill="#E5E7EB" font-weight="normal" text-anchor="middle">tables, without copying them first.</text>
+</g>
+<rect x="743.1" y="307.5" width="113.8" height="50.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<text x="800.0" y="322.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Statements, catalog</text>
+<text x="800.0" y="337.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">calls</text>
+<text x="800.0" y="351.5" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[HTTPS]</text>
+<rect x="1035.4" y="403.8" width="99.1" height="35.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<text x="1085.0" y="418.8" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Reads and writes</text>
+<text x="1085.0" y="432.8" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[SQL]</text>
+<rect x="1055.2" y="514.5" width="59.5" height="36.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<text x="1085.0" y="529.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Reads by</text>
+<text x="1085.0" y="544.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">reference</text>
+<rect x="447.6" y="485.0" width="114.7" height="50.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<text x="505.0" y="500.0" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Reads table logs for</text>
+<text x="505.0" y="515.0" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">metadata</text>
+<text x="505.0" y="529.0" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[object_store]</text>
+<rect x="735.4" y="592.5" width="129.2" height="50.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<text x="800.0" y="607.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Asks for work, uploads</text>
+<text x="800.0" y="622.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">answers</text>
+<text x="800.0" y="636.5" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[Long poll, sealed]</text>
+<rect x="455.4" y="682.5" width="99.1" height="50.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<text x="505.0" y="697.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Reads and writes</text>
+<text x="505.0" y="712.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">tables</text>
+<text x="505.0" y="726.5" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[object_store]</text>
+<rect x="1037.1" y="722.5" width="95.7" height="50.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<text x="1085.0" y="737.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Reads federated</text>
+<text x="1085.0" y="752.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">tables</text>
+<text x="1085.0" y="766.5" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[Native drivers]</text>
+<line x1="48" y1="846.0" x2="1552" y2="846.0" stroke="#30363D"/>
+<rect x="48.0" y="857.0" width="22" height="16" rx="4" fill="#2F7CC7" stroke="#5A9BDB"/>
+<text x="78.0" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Container</text>
+<rect x="151.6" y="857.0" width="22" height="16" rx="4" fill="#6B7280" stroke="#8B929D"/>
+<text x="181.6" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">External software system</text>
+<path d="M335.9,860.0 A9,3 0 0 1 353.9,860.0 L353.9,871.0 A9,3 0 0 1 335.9,871.0 Z" fill="none" stroke="#C9D1D9" stroke-width="1.3"/>
+<path d="M335.9,860.0 A9,3 0 0 0 353.9,860.0" fill="none" stroke="#C9D1D9" stroke-width="1.3"/>
+<text x="363.9" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Database</text>
+<rect x="437.1" y="856.0" width="18" height="18" rx="4.5" fill="#EAF2FB" stroke="#30363D"/>
+<use href="#i-lucide-box" xlink:href="#i-lucide-box" x="440.1" y="859.0" width="12" height="12" color="#334155" style="color:#334155"/>
+<text x="465.1" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Icon: what it is</text>
+<rect x="560.8" y="857.0" width="26" height="16" rx="8" fill="#0D1117" stroke="#58A6FF"/>
+<path d="M570.8,861.0 l4,4 l-4,4" fill="none" stroke="#58A6FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="592.8" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Has a view of its inside</text>
+<line x1="734.5" y1="865.0" x2="754.5" y2="865.0" stroke="#7D8590" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="764.5" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Relationship: what it does [technology]</text>
+</svg>

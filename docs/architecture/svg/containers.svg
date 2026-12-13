@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-labelledby="title desc" font-family="&#x27;Segoe UI&#x27;, &#x27;Helvetica Neue&#x27;, Helvetica, Arial, sans-serif">
+<title id="title">DeltaForge: Container diagram for DeltaForge: the clients and the one address they call</title>
+<desc id="desc">Every client calls the control plane, the one address it knows. The console and the editor&#x27;s pages go through the web bridge, which calls as the person signed in.</desc>
+<defs><marker id="arrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L12,6 L0,11 z" fill="#7D8590"/></marker><symbol id="i-lucide-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol><symbol id="i-lucide-code-xml" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></symbol><symbol id="i-lucide-layout-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol><symbol id="i-lucide-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M15 8V2"/><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"/><path d="M9 8V2"/></symbol><symbol id="i-lucide-route" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol><symbol id="i-lucide-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol><symbol id="i-lucide-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol><symbol id="i-lucide-square-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></symbol></defs>
+<rect width="1600" height="900" fill="#0D1117"/>
+<rect x="48" y="34" width="161.6" height="22" rx="11" fill="#12253D"/>
+<text x="128.8" y="49.5" font-size="11.5" fill="#58A6FF" font-weight="bold" text-anchor="middle">C4 LEVEL 2 · CONTAINERS</text>
+<text x="48.0" y="92.0" font-size="28" fill="#E6EDF3" font-weight="600" text-anchor="start">Container diagram for DeltaForge: the clients and the one address they call</text>
+<text x="48.0" y="120.0" font-size="15" fill="#9DA7B3" font-weight="normal" text-anchor="start">Every client calls the control plane, the one address it knows. The console and the editor&#x27;s pages go through the web bridge, which calls as the person signed in.</text>
+<polyline points="277.5,339.5 277.5,625.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="442.5,339.5 442.5,625.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="510.0,700.0 670.0,700.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="787.5,339.5 787.5,625.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1060.0,339.5 1060.0,625.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1292.5,339.5 1292.5,625.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<g><title>VS Code extension: Its side bar is the GUI&#x27;s menu and each entry opens the GUI&#x27;s real page in a tab; the extension carries each page&#x27;s calls with the person&#x27;s shared sign-in, which it starts through the MCP server. Language support comes from the LSP.</title>
+<rect x="95.0" y="184.5" width="250.0" height="155.0" rx="12" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<rect x="203.0" y="203.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-code-xml" xlink:href="#i-lucide-code-xml" x="208.0" y="208.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="220.0" y="263.1" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">VS Code extension</text>
+<text x="220.0" y="279.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: TypeScript, webviews]</text>
+<text x="220.0" y="300.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">The GUI&#x27;s menu and pages in the editor,</text>
+<text x="220.0" y="316.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">and SQL language support.</text>
+</g>
+<g><title>Web console: The GUI&#x27;s single-page application, served by the bridge. Every call it makes presents the person&#x27;s session as a bearer, so the bridge runs it as that person. The desktop app shows the same pages.</title>
+<rect x="375.0" y="184.5" width="250.0" height="155.0" rx="6" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<path d="M375.0,202.5 L625.0,202.5" stroke="#E1EEFA" stroke-opacity="0.55" stroke-width="1"/>
+<circle cx="388.0" cy="193.5" r="3" fill="#E1EEFA" fill-opacity="0.8"/>
+<circle cx="399.0" cy="193.5" r="3" fill="#E1EEFA" fill-opacity="0.8"/>
+<circle cx="410.0" cy="193.5" r="3" fill="#E1EEFA" fill-opacity="0.8"/>
+<rect x="483.0" y="212.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-layout-dashboard" xlink:href="#i-lucide-layout-dashboard" x="488.0" y="217.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="500.0" y="272.1" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Web console</text>
+<text x="500.0" y="288.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: React, in a browser]</text>
+<text x="500.0" y="309.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">The GUI in a browser: the catalog, the</text>
+<text x="500.0" y="325.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">SQL editor, pipelines.</text>
+</g>
+<g><title>Command line: `delta-forge query`, `run`, `schedule`, `pipeline`, `batch` and `run-group`, signed in with the sign-in this machine shares.</title>
+<rect x="655.0" y="184.5" width="250.0" height="155.0" rx="6" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<path d="M655.0,202.5 L905.0,202.5" stroke="#E1EEFA" stroke-opacity="0.55" stroke-width="1"/>
+<text x="667.0" y="197.7" font-size="11" fill="#E1EEFA" font-weight="bold" text-anchor="start">&gt;_</text>
+<rect x="763.0" y="212.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-square-terminal" xlink:href="#i-lucide-square-terminal" x="768.0" y="217.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="780.0" y="272.1" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Command line</text>
+<text x="780.0" y="288.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: Rust, delta-forge]</text>
+<text x="780.0" y="309.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">Statements, scripts, schedules, pipelines</text>
+<text x="780.0" y="325.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">and run groups from a shell.</text>
+</g>
+<a href="mcp-server.svg" xlink:href="mcp-server.svg">
+<g><title>MCP server: A per-user daemon behind a stdio proxy on a person&#x27;s machine, or a service over streamable HTTP whose every call runs as the bearer it presents. Static tools (docs, syntax, lineage) run offline; catalog tools call the control plane.</title>
+<rect x="935.0" y="184.5" width="250.0" height="155.0" rx="12" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<rect x="1043.0" y="203.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-sparkles" xlink:href="#i-lucide-sparkles" x="1048.0" y="208.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="1060.0" y="263.1" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">MCP server</text>
+<text x="1060.0" y="279.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: Rust, rmcp]</text>
+<text x="1060.0" y="300.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">DeltaForge&#x27;s docs, parser and catalog as</text>
+<text x="1060.0" y="316.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">tools for AI assistants.</text>
+<rect x="1152.3" y="175.5" width="24.7" height="18" rx="9" fill="#F5A524"/>
+<text x="1164.6" y="188.1" font-size="10.5" fill="#3A2500" font-weight="bold" text-anchor="middle">AI</text>
+<rect x="1072.0" y="175.5" width="75.3" height="18" rx="9" fill="#0D1117" stroke="#58A6FF" stroke-width="1"/>
+<text x="1109.7" y="188.1" font-size="10.5" fill="#58A6FF" font-weight="bold" text-anchor="middle">view inside ›</text>
+</g>
+</a>
+<g><title>ODBC and ADBC drivers: The ODBC driver (C++) and the ADBC driver send statements to the control plane and read the answer&#x27;s Arrow frames.</title>
+<rect x="1215.0" y="184.5" width="250.0" height="155.0" rx="12" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<rect x="1323.0" y="203.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-plug" xlink:href="#i-lucide-plug" x="1328.0" y="208.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="1340.0" y="263.1" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">ODBC and ADBC drivers</text>
+<text x="1340.0" y="279.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: C++, Rust]</text>
+<text x="1340.0" y="300.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">SQL and Arrow results for BI tools and</text>
+<text x="1340.0" y="316.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">applications.</text>
+</g>
+<g><title>Web bridge: Serves the SPA, `/api/invoke` (the web counterpart of the desktop&#x27;s IPC), the event stream and the statement relay. A command runs only with a credential the control plane confirms, on a client bound to it; commands that act on the server itself need an administrator.</title>
+<rect x="210.0" y="625.0" width="300.0" height="150.0" rx="12" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<rect x="343.0" y="641.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-route" xlink:href="#i-lucide-route" x="348.0" y="646.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="360.0" y="701.1" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Web bridge</text>
+<text x="360.0" y="717.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: Rust, axum, port 3031]</text>
+<text x="360.0" y="738.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">Serves the console and runs its commands as the</text>
+<text x="360.0" y="754.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">person signed in.</text>
+</g>
+<a href="control-plane.svg" xlink:href="control-plane.svg">
+<g><title>Control plane: Holds the catalog in PostgreSQL, signs people in, builds permission tokens, plans the fleet, schedules pipelines and relays every statement to the compute node it chooses, passing the node&#x27;s frames back unchanged.</title>
+<rect x="670.0" y="625.0" width="700.0" height="150.0" rx="12" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<rect x="1003.0" y="649.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-server" xlink:href="#i-lucide-server" x="1008.0" y="654.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="1020.0" y="709.1" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Control plane</text>
+<text x="1020.0" y="725.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: Rust, axum, port 3000]</text>
+<text x="1020.0" y="746.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">The one address clients know: sign-in, catalog, grants, scheduling, statement relay.</text>
+<rect x="1286.7" y="616.0" width="75.3" height="18" rx="9" fill="#0D1117" stroke="#58A6FF" stroke-width="1"/>
+<text x="1324.4" y="628.6" font-size="10.5" fill="#58A6FF" font-weight="bold" text-anchor="middle">view inside ›</text>
+</g>
+</a>
+<rect x="227.9" y="457.2" width="99.2" height="50.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<text x="277.5" y="472.2" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Carries its pages&#x27;</text>
+<text x="277.5" y="487.2" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">calls</text>
+<text x="277.5" y="501.2" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[Bearer, HTTPS]</text>
+<rect x="393.8" y="464.8" width="97.5" height="35.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<text x="442.5" y="479.8" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Runs commands</text>
+<text x="442.5" y="493.8" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[Bearer, HTTPS]</text>
+<rect x="535.5" y="682.5" width="109.1" height="35.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<text x="590.0" y="697.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Calls as the person</text>
+<text x="590.0" y="711.5" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[HTTPS]</text>
+<rect x="741.3" y="457.2" width="92.3" height="50.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<text x="787.5" y="472.2" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Statements and</text>
+<text x="787.5" y="487.2" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">runs</text>
+<text x="787.5" y="501.2" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[HTTPS]</text>
+<rect x="1008.0" y="464.8" width="103.9" height="35.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<text x="1060.0" y="479.8" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Reads the catalog</text>
+<text x="1060.0" y="493.8" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[HTTPS]</text>
+<rect x="1252.3" y="464.8" width="80.3" height="35.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<text x="1292.5" y="479.8" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Statements</text>
+<text x="1292.5" y="493.8" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[Arrow frames]</text>
+<line x1="48" y1="846.0" x2="1552" y2="846.0" stroke="#30363D"/>
+<rect x="48.0" y="857.0" width="22" height="16" rx="4" fill="#2F7CC7" stroke="#5A9BDB"/>
+<text x="78.0" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Container</text>
+<rect x="152.6" y="857.0" width="20" height="16" rx="2.5" fill="none" stroke="#C9D1D9" stroke-width="1.3"/>
+<path d="M152.6,862.0 h20" stroke="#C9D1D9" stroke-width="1.1"/>
+<text x="181.6" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Web application</text>
+<rect x="290.4" y="857.0" width="20" height="16" rx="2.5" fill="none" stroke="#C9D1D9" stroke-width="1.3"/>
+<text x="300.4" y="869.0" font-size="8.5" fill="#C9D1D9" font-weight="bold" text-anchor="middle">&gt;_</text>
+<text x="319.4" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Command-line tool</text>
+<rect x="446.5" y="856.0" width="18" height="18" rx="4.5" fill="#EAF2FB" stroke="#30363D"/>
+<use href="#i-lucide-box" xlink:href="#i-lucide-box" x="449.5" y="859.0" width="12" height="12" color="#334155" style="color:#334155"/>
+<text x="474.5" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Icon: what it is</text>
+<rect x="572.2" y="857.0" width="22" height="16" rx="8" fill="#F5A524"/>
+<text x="583.2" y="868.6" font-size="9.5" fill="#3A2500" font-weight="bold" text-anchor="middle">AI</text>
+<text x="602.2" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Calls or serves an AI model</text>
+<rect x="764.4" y="857.0" width="26" height="16" rx="8" fill="#0D1117" stroke="#58A6FF"/>
+<path d="M774.4,861.0 l4,4 l-4,4" fill="none" stroke="#58A6FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="796.4" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Has a view of its inside</text>
+<line x1="938.1" y1="865.0" x2="958.1" y2="865.0" stroke="#7D8590" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="968.1" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Relationship: what it does [technology]</text>
+</svg>

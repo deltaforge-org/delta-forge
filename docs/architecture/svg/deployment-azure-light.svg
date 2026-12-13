@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-labelledby="title desc" font-family="&#x27;Segoe UI&#x27;, &#x27;Helvetica Neue&#x27;, Helvetica, Arial, sans-serif">
+<title id="title">DeltaForge: Deployment diagram for DeltaForge on Azure: the apps and the data</title>
+<desc id="desc">People and tools reach the two apps with public ingress at the top; the worker app has none and calls out. The catalog and the tables are on the right and below.</desc>
+<defs><marker id="arrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L12,6 L0,11 z" fill="#475569"/></marker><symbol id="i-azure-container-app" viewBox="0 0 18 18"><defs><linearGradient id="azure-container-app-b27f1ad0-7d11-4247-9da3-91bce6211f32" x1="8.798" y1="8.703" x2="14.683" y2="8.703" gradientUnits="userSpaceOnUse"><stop offset="0.001" stop-color="#773adc" /><stop offset="1" stop-color="#552f99" /></linearGradient><linearGradient id="azure-container-app-b2f92112-4ca9-4b17-a019-c9f26c1a4a8f" x1="5.764" y1="3.777" x2="5.764" y2="13.78" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#a67af4" /><stop offset="0.999" stop-color="#773adc" /></linearGradient></defs><g id="azure-container-app-b8a0486a-5501-4d92-b540-a766c4b3b548"><g><g><g><path d="M16.932,11.578a8.448,8.448,0,0,1-7.95,5.59,8.15,8.15,0,0,1-2.33-.33,2.133,2.133,0,0,0,.18-.83c.01,0,.03.01.04.01a7.422,7.422,0,0,0,2.11.3,7.646,7.646,0,0,0,6.85-4.28l.01-.01Z" fill="#32bedd" /><path d="M3.582,14.068a2.025,2.025,0,0,0-.64.56,8.6,8.6,0,0,1-1.67-2.44l1.04.23v.26a.6.6,0,0,0,.47.59l.14.03a6.136,6.136,0,0,0,.62.73Z" fill="#32bedd" /><path d="M12.352.958a2.28,2.28,0,0,0-.27.81c-.02-.01-.05-.02-.07-.03a7.479,7.479,0,0,0-3.03-.63,7.643,7.643,0,0,0-5.9,2.8l-.29.06a.6.6,0,0,0-.48.58v.46l-1.02.19A8.454,8.454,0,0,1,8.982.268,8.6,8.6,0,0,1,12.352.958Z" fill="#32bedd" /><path d="M16.872,5.7l-1.09-.38a6.6,6.6,0,0,0-.72-1.16c-.02-.03-.04-.05-.05-.07a2.083,2.083,0,0,0,.72-.45A7.81,7.81,0,0,1,16.872,5.7Z" fill="#32bedd" /><path d="M10.072,11.908l2.54.56L8.672,14.1c-.02,0-.03.01-.05.01a.154.154,0,0,1-.15-.15V3.448a.154.154,0,0,1,.15-.15.09.09,0,0,1,.05.01l4.46,1.56-3.05.57a.565.565,0,0,0-.44.54v5.4A.537.537,0,0,0,10.072,11.908Z" fill="#fff" /><g><g id="azure-container-app-e918f286-5032-4942-ad29-ea17e6f1cc90"><path d="M1.1,5.668l1.21-.23v6.55l-1.23-.27-.99-.22a.111.111,0,0,1-.09-.12v-5.4a.12.12,0,0,1,.09-.12Z" fill="#a67af4" /></g><g><g id="azure-container-app-a47a99dd-4d47-4c70-8c42-c5ac274ce496"><g><path d="M10.072,11.908l2.54.56L8.672,14.1c-.02,0-.03.01-.05.01a.154.154,0,0,1-.15-.15V3.448a.154.154,0,0,1,.15-.15.09.09,0,0,1,.05.01l4.46,1.56-3.05.57a.565.565,0,0,0-.44.54v5.4A.537.537,0,0,0,10.072,11.908Z" fill="url(#azure-container-app-b27f1ad0-7d11-4247-9da3-91bce6211f32)" /><path d="M8.586,3.3,2.878,4.378a.177.177,0,0,0-.14.175V12.68a.177.177,0,0,0,.137.174L8.581,14.1a.176.176,0,0,0,.21-.174V3.478A.175.175,0,0,0,8.619,3.3Z" fill="url(#azure-container-app-b2f92112-4ca9-4b17-a019-c9f26c1a4a8f)" /></g></g><polygon points="5.948 4.921 5.948 12.483 7.934 12.814 7.934 4.564 5.948 4.921" fill="#b796f9" opacity="0.5" /><polygon points="3.509 5.329 3.509 11.954 5.238 12.317 5.238 5.031 3.509 5.329" fill="#b796f9" opacity="0.5" /></g></g></g><path d="M16,2.048a1.755,1.755,0,1,1-1.76-1.76A1.756,1.756,0,0,1,16,2.048Z" fill="#32bedd" /><circle cx="4.65" cy="15.973" r="1.759" fill="#32bedd" /></g><path d="M18,6.689v3.844a.222.222,0,0,1-.133.2l-.766.316-3.07,1.268-.011,0a.126.126,0,0,1-.038,0,.1.1,0,0,1-.1-.1V5.234a.1.1,0,0,1,.054-.088l0,0,.019,0a.031.031,0,0,1,.019,0,.055.055,0,0,1,.034.008l.011,0,.012,0L17.05,6.2l.8.282A.213.213,0,0,1,18,6.689Z" fill="#773adc" /><path d="M13.959,5.14l-3.8.715a.118.118,0,0,0-.093.117v5.409a.118.118,0,0,0,.091.116l3.8.831a.115.115,0,0,0,.137-.09.109.109,0,0,0,0-.026V5.256a.117.117,0,0,0-.115-.118A.082.082,0,0,0,13.959,5.14Z" fill="#a67af4" /></g></g></symbol><symbol id="i-azure-sql-database" viewBox="0 0 18 18"><defs><linearGradient id="azure-sql-database-ef16bf9d-a8b6-4181-b6cd-66fc5203f956" x1="2.59" y1="10.16" x2="15.41" y2="10.16" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#005ba1" /><stop offset="0.07" stop-color="#0060a9" /><stop offset="0.36" stop-color="#0071c8" /><stop offset="0.52" stop-color="#0078d4" /><stop offset="0.64" stop-color="#0074cd" /><stop offset="0.82" stop-color="#006abb" /><stop offset="1" stop-color="#005ba1" /></linearGradient><radialGradient id="azure-sql-database-bf3846c3-4d74-4743-ab9a-f334c248bd92" cx="9.36" cy="10.57" r="7.07" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f2f2f2" /><stop offset="0.58" stop-color="#eee" /><stop offset="1" stop-color="#e6e6e6" /></radialGradient></defs><path d="M9,5.14c-3.54,0-6.41-1-6.41-2.32V15.18c0,1.27,2.82,2.3,6.32,2.32H9c3.54,0,6.41-1,6.41-2.32V2.82C15.41,4.11,12.54,5.14,9,5.14Z" fill="url(#azure-sql-database-ef16bf9d-a8b6-4181-b6cd-66fc5203f956)" /><path d="M15.41,2.82c0,1.29-2.87,2.32-6.41,2.32s-6.41-1-6.41-2.32S5.46.5,9,.5s6.41,1,6.41,2.32" fill="#e8e8e8" /><path d="M13.92,2.63c0,.82-2.21,1.48-4.92,1.48S4.08,3.45,4.08,2.63,6.29,1.16,9,1.16s4.92.66,4.92,1.47" fill="#50e6ff" /><path d="M9,3a11.55,11.55,0,0,0-3.89.57A11.42,11.42,0,0,0,9,4.11a11.15,11.15,0,0,0,3.89-.58A11.84,11.84,0,0,0,9,3Z" fill="#198ab3" /><path d="M12.9,11.4V8H12v4.13h2.46V11.4ZM5.76,9.73a1.83,1.83,0,0,1-.51-.31.44.44,0,0,1-.12-.32.34.34,0,0,1,.15-.3.68.68,0,0,1,.42-.12,1.62,1.62,0,0,1,1,.29V8.11a2.58,2.58,0,0,0-1-.16,1.64,1.64,0,0,0-1.09.34,1.08,1.08,0,0,0-.42.89c0,.51.32.91,1,1.21a2.88,2.88,0,0,1,.62.36.42.42,0,0,1,.15.32.38.38,0,0,1-.16.31.81.81,0,0,1-.45.11,1.66,1.66,0,0,1-1.09-.42V12a2.17,2.17,0,0,0,1.07.24,1.88,1.88,0,0,0,1.18-.33A1.08,1.08,0,0,0,6.84,11a1.05,1.05,0,0,0-.25-.7A2.42,2.42,0,0,0,5.76,9.73ZM11,11.32a2.34,2.34,0,0,0,.33-1.26A2.32,2.32,0,0,0,11,9a1.81,1.81,0,0,0-.7-.75,2,2,0,0,0-1-.26,2.11,2.11,0,0,0-1.08.27A1.86,1.86,0,0,0,7.49,9a2.46,2.46,0,0,0-.26,1.14,2.26,2.26,0,0,0,.24,1,1.76,1.76,0,0,0,.69.74,2.06,2.06,0,0,0,1,.3l.86,1h1.21L10,12.08A1.79,1.79,0,0,0,11,11.32ZM10,11.07a.94.94,0,0,1-.76.35.92.92,0,0,1-.76-.36,1.52,1.52,0,0,1-.29-1,1.53,1.53,0,0,1,.29-1,1,1,0,0,1,.78-.37.87.87,0,0,1,.75.37,1.62,1.62,0,0,1,.27,1A1.46,1.46,0,0,1,10,11.07Z" fill="url(#azure-sql-database-bf3846c3-4d74-4743-ab9a-f334c248bd92)" /></symbol><symbol id="i-azure-storage-account" viewBox="0 0 18 18"><defs><linearGradient id="azure-storage-account-ad4c4f96-09aa-4f91-ba10-5cb8ad530f74" x1="9" y1="15.83" x2="9" y2="5.79" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b3b3b3" /><stop offset="0.26" stop-color="#c1c1c1" /><stop offset="1" stop-color="#e6e6e6" /></linearGradient></defs><path d="M.5,5.79h17a0,0,0,0,1,0,0v9.48a.57.57,0,0,1-.57.57H1.07a.57.57,0,0,1-.57-.57V5.79A0,0,0,0,1,.5,5.79Z" fill="url(#azure-storage-account-ad4c4f96-09aa-4f91-ba10-5cb8ad530f74)" /><path d="M1.07,2.17H16.93a.57.57,0,0,1,.57.57V5.79a0,0,0,0,1,0,0H.5a0,0,0,0,1,0,0V2.73A.57.57,0,0,1,1.07,2.17Z" fill="#37c2b1" /><path d="M2.81,6.89H15.18a.27.27,0,0,1,.26.27v1.4a.27.27,0,0,1-.26.27H2.81a.27.27,0,0,1-.26-.27V7.16A.27.27,0,0,1,2.81,6.89Z" fill="#fff" /><path d="M2.82,9.68H15.19a.27.27,0,0,1,.26.27v1.41a.27.27,0,0,1-.26.27H2.82a.27.27,0,0,1-.26-.27V10A.27.27,0,0,1,2.82,9.68Z" fill="#37c2b1" /><path d="M2.82,12.5H15.19a.27.27,0,0,1,.26.27v1.41a.27.27,0,0,1-.26.27H2.82a.27.27,0,0,1-.26-.27V12.77A.27.27,0,0,1,2.82,12.5Z" fill="#258277" /></symbol><symbol id="i-lucide-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol><symbol id="i-lucide-chart-column" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol></defs>
+<rect width="1600" height="900" fill="#FFFFFF"/>
+<rect x="48" y="34" width="144.3" height="22" rx="11" fill="#E8F1FB"/>
+<text x="120.1" y="49.5" font-size="11.5" fill="#1168BD" font-weight="bold" text-anchor="middle">DEPLOYMENT · AZURE</text>
+<text x="48.0" y="92.0" font-size="28" fill="#0F172A" font-weight="600" text-anchor="start">Deployment diagram for DeltaForge on Azure: the apps and the data</text>
+<text x="48.0" y="120.0" font-size="15" fill="#475569" font-weight="normal" text-anchor="start">People and tools reach the two apps with public ingress at the top; the worker app has none and calls out. The catalog and the tables are on the right and</text>
+<text x="48.0" y="140.0" font-size="15" fill="#475569" font-weight="normal" text-anchor="start">below.</text>
+<rect x="330.0" y="380.0" width="840.0" height="440.0" rx="16" fill="#F7FAFD" stroke="#7C8A99" stroke-width="1.4" stroke-dasharray="7 5"/>
+<text x="346.0" y="794.0" font-size="14.5" fill="#0F172A" font-weight="bold" text-anchor="start">Container Apps environment</text>
+<text x="346.0" y="810.0" font-size="11.5" fill="#64748B" font-weight="normal" text-anchor="start">[Azure]</text>
+<polyline points="500.0,325.0 500.0,402.5" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1000.0,320.0 1000.0,402.5" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="635.0,470.0 865.0,470.0" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1135.0,470.0 1295.0,470.0" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1000.0,655.0 1000.0,537.5" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1135.0,730.0 1285.0,730.0" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1135.0,510.0 1210.0,510.0 1210.0,695.0 1285.0,695.0" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<g><title>Data analyst: Browses the catalog, writes queries in the SQL editor, follows lineage, and reads the tables from Power BI, Tableau or .NET through the drivers.</title>
+<circle cx="500.0" cy="193.8" r="28.8" fill="#08427B" stroke="#073763" stroke-width="1.2"/>
+<rect x="395.0" y="209.6" width="210.0" height="115.4" rx="34.0" fill="#08427B" stroke="#073763" stroke-width="1.2"/>
+<text x="500.0" y="238.5" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Data analyst</text>
+<text x="500.0" y="254.7" font-size="12.0" fill="#D6E4F5" font-weight="normal" text-anchor="middle">[Person]</text>
+<text x="500.0" y="276.2" font-size="12.5" fill="#D6E4F5" font-weight="normal" text-anchor="middle">Explores the catalog, queries</text>
+<text x="500.0" y="292.2" font-size="12.5" fill="#D6E4F5" font-weight="normal" text-anchor="middle">tables and follows lineage, in the</text>
+<text x="500.0" y="308.2" font-size="12.5" fill="#D6E4F5" font-weight="normal" text-anchor="middle">console or a BI tool.</text>
+</g>
+<g><title>BI and analysis tools: Power BI (with DeltaForge&#x27;s own connectors), Tableau, Excel, DBeaver and .NET applications query the tables through the ODBC and ADBC drivers.</title>
+<rect x="855.0" y="170.0" width="290.0" height="150.0" rx="12" fill="#6B7280" stroke="#5B626E" stroke-width="1.2"/>
+<rect x="983.0" y="186.0" width="34.0" height="34.0" rx="8.1" fill="#FFFFFF"/>
+<use href="#i-lucide-chart-column" xlink:href="#i-lucide-chart-column" x="988.0" y="191.0" width="24.0" height="24.0" color="#4B5563" style="color:#4B5563"/>
+<text x="1000.0" y="246.2" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">BI and analysis tools</text>
+<text x="1000.0" y="262.4" font-size="12.0" fill="#E5E7EB" font-weight="normal" text-anchor="middle">[Software System: Power BI, Tableau, Excel, .NET]</text>
+<text x="1000.0" y="283.9" font-size="12.5" fill="#E5E7EB" font-weight="normal" text-anchor="middle">Read DeltaForge tables through the ODBC and</text>
+<text x="1000.0" y="299.9" font-size="12.5" fill="#E5E7EB" font-weight="normal" text-anchor="middle">ADBC drivers.</text>
+</g>
+<g><title>GUI app: Serves the console and its bridge, and reaches the control plane at its HTTPS address.</title>
+<rect x="365.0" y="402.5" width="270.0" height="135.0" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="483.0" y="411.0" width="34.0" height="34.0" rx="8.1" fill="#F1F5F9"/>
+<use href="#i-azure-container-app" xlink:href="#i-azure-container-app" x="488.0" y="416.0" width="24.0" height="24.0" color="#334155" style="color:#334155"/>
+<text x="500.0" y="471.1" font-size="17.0" fill="#0F172A" font-weight="bold" text-anchor="middle">GUI app</text>
+<text x="500.0" y="487.4" font-size="12.0" fill="#475569" font-weight="normal" text-anchor="middle">[Infrastructure Node: Azure Container App]</text>
+<text x="500.0" y="508.9" font-size="12.5" fill="#475569" font-weight="normal" text-anchor="middle">The console and its bridge, public HTTPS</text>
+<text x="500.0" y="524.9" font-size="12.5" fill="#475569" font-weight="normal" text-anchor="middle">ingress.</text>
+</g>
+<g><title>Control plane app: Runs the platform image as the control plane, with Premium NFS Azure Files at /data for its configuration and git workspaces.</title>
+<rect x="865.0" y="402.5" width="270.0" height="135.0" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="983.0" y="419.0" width="34.0" height="34.0" rx="8.1" fill="#F1F5F9"/>
+<use href="#i-azure-container-app" xlink:href="#i-azure-container-app" x="988.0" y="424.0" width="24.0" height="24.0" color="#334155" style="color:#334155"/>
+<text x="1000.0" y="479.1" font-size="17.0" fill="#0F172A" font-weight="bold" text-anchor="middle">Control plane app</text>
+<text x="1000.0" y="495.4" font-size="12.0" fill="#475569" font-weight="normal" text-anchor="middle">[Infrastructure Node: Azure Container App]</text>
+<text x="1000.0" y="516.9" font-size="12.5" fill="#475569" font-weight="normal" text-anchor="middle">The control plane, public HTTPS ingress.</text>
+</g>
+<g><title>Compute app: Its KEDA metrics-api rule reads the control plane&#x27;s scale target; the workers join with the user-assigned identity the control plane admits for the default pool.</title>
+<rect x="865.0" y="655.0" width="270.0" height="150.0" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="983.0" y="663.5" width="34.0" height="34.0" rx="8.1" fill="#F1F5F9"/>
+<use href="#i-azure-container-app" xlink:href="#i-azure-container-app" x="988.0" y="668.5" width="24.0" height="24.0" color="#334155" style="color:#334155"/>
+<text x="1000.0" y="723.6" font-size="17.0" fill="#0F172A" font-weight="bold" text-anchor="middle">Compute app</text>
+<text x="1000.0" y="739.9" font-size="12.0" fill="#475569" font-weight="normal" text-anchor="middle">[Infrastructure Node: Azure Container App,</text>
+<text x="1000.0" y="754.9" font-size="12.0" fill="#475569" font-weight="normal" text-anchor="middle">KEDA]</text>
+<text x="1000.0" y="776.4" font-size="12.5" fill="#475569" font-weight="normal" text-anchor="middle">The workers, no ingress; KEDA holds the</text>
+<text x="1000.0" y="792.4" font-size="12.5" fill="#475569" font-weight="normal" text-anchor="middle">target.</text>
+</g>
+<g><title>PostgreSQL flexible server: The catalog&#x27;s server and database, optionally with Entra authentication.</title>
+<path d="M1295.0,404.5 A125.0,12.0 0 0 1 1545.0,404.5 L1545.0,535.5 A125.0,12.0 0 0 1 1295.0,535.5 Z" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<path d="M1295.0,404.5 A125.0,12.0 0 0 0 1545.0,404.5" fill="none" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="1403.0" y="423.5" width="34.0" height="34.0" rx="8.1" fill="#F1F5F9"/>
+<use href="#i-azure-sql-database" xlink:href="#i-azure-sql-database" x="1408.0" y="428.5" width="24.0" height="24.0" color="#334155" style="color:#334155"/>
+<text x="1420.0" y="483.6" font-size="17.0" fill="#0F172A" font-weight="bold" text-anchor="middle">PostgreSQL flexible server</text>
+<text x="1420.0" y="499.9" font-size="12.0" fill="#475569" font-weight="normal" text-anchor="middle">[Infrastructure Node: Azure Database for</text>
+<text x="1420.0" y="514.9" font-size="12.0" fill="#475569" font-weight="normal" text-anchor="middle">PostgreSQL]</text>
+<text x="1420.0" y="536.4" font-size="12.5" fill="#475569" font-weight="normal" text-anchor="middle">The catalog database.</text>
+</g>
+<g><title>Table storage: Reached with managed identities; the control plane reads the logs for metadata, the workers read and write the tables.</title>
+<path d="M1285.0,662.0 A135.0,12.0 0 0 1 1555.0,662.0 L1555.0,808.0 A135.0,12.0 0 0 1 1285.0,808.0 Z" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<path d="M1285.0,662.0 A135.0,12.0 0 0 0 1555.0,662.0" fill="none" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="1403.0" y="696.0" width="34.0" height="34.0" rx="8.1" fill="#F1F5F9"/>
+<use href="#i-azure-storage-account" xlink:href="#i-azure-storage-account" x="1408.0" y="701.0" width="24.0" height="24.0" color="#334155" style="color:#334155"/>
+<text x="1420.0" y="756.1" font-size="17.0" fill="#0F172A" font-weight="bold" text-anchor="middle">Table storage</text>
+<text x="1420.0" y="772.4" font-size="12.0" fill="#475569" font-weight="normal" text-anchor="middle">[Infrastructure Node: Azure Storage, Blob]</text>
+<text x="1420.0" y="793.9" font-size="12.5" fill="#475569" font-weight="normal" text-anchor="middle">The default zone root, where tables live.</text>
+</g>
+<rect x="450.4" y="346.2" width="99.1" height="35.0" rx="5" fill="#FFFFFF" fill-opacity="0.94"/>
+<text x="500.0" y="361.2" font-size="12.0" fill="#0F172A" font-weight="normal" text-anchor="middle">Uses the console</text>
+<text x="500.0" y="375.2" font-size="11.0" fill="#64748B" font-weight="normal" text-anchor="middle" font-style="italic">[HTTPS]</text>
+<rect x="969.9" y="343.8" width="60.2" height="35.0" rx="5" fill="#FFFFFF" fill-opacity="0.94"/>
+<text x="1000.0" y="358.8" font-size="12.0" fill="#0F172A" font-weight="normal" text-anchor="middle">Runs SQL</text>
+<text x="1000.0" y="372.8" font-size="11.0" fill="#64748B" font-weight="normal" text-anchor="middle" font-style="italic">[HTTPS]</text>
+<rect x="695.5" y="452.5" width="109.1" height="35.0" rx="5" fill="#FFFFFF" fill-opacity="0.94"/>
+<text x="750.0" y="467.5" font-size="12.0" fill="#0F172A" font-weight="normal" text-anchor="middle">Calls as the person</text>
+<text x="750.0" y="481.5" font-size="11.0" fill="#64748B" font-weight="normal" text-anchor="middle" font-style="italic">[HTTPS]</text>
+<rect x="1189.6" y="452.5" width="50.7" height="35.0" rx="5" fill="#FFFFFF" fill-opacity="0.94"/>
+<text x="1215.0" y="467.5" font-size="12.0" fill="#0F172A" font-weight="normal" text-anchor="middle">Catalog</text>
+<text x="1215.0" y="481.5" font-size="11.0" fill="#64748B" font-weight="normal" text-anchor="middle" font-style="italic">[SQL]</text>
+<rect x="958.9" y="578.8" width="82.2" height="35.0" rx="5" fill="#FFFFFF" fill-opacity="0.94"/>
+<text x="1000.0" y="593.8" font-size="12.0" fill="#0F172A" font-weight="normal" text-anchor="middle">Polls, uploads</text>
+<text x="1000.0" y="607.8" font-size="11.0" fill="#64748B" font-weight="normal" text-anchor="middle" font-style="italic">[HTTPS]</text>
+<rect x="1160.1" y="705.0" width="99.7" height="50.0" rx="5" fill="#FFFFFF" fill-opacity="0.94"/>
+<text x="1210.0" y="720.0" font-size="12.0" fill="#0F172A" font-weight="normal" text-anchor="middle">Reads and writes</text>
+<text x="1210.0" y="735.0" font-size="12.0" fill="#0F172A" font-weight="normal" text-anchor="middle">tables</text>
+<text x="1210.0" y="749.0" font-size="11.0" fill="#64748B" font-weight="normal" text-anchor="middle" font-style="italic">[Managed identity]</text>
+<rect x="1160.1" y="585.0" width="99.7" height="35.0" rx="5" fill="#FFFFFF" fill-opacity="0.94"/>
+<text x="1210.0" y="600.0" font-size="12.0" fill="#0F172A" font-weight="normal" text-anchor="middle">Reads table logs</text>
+<text x="1210.0" y="614.0" font-size="11.0" fill="#64748B" font-weight="normal" text-anchor="middle" font-style="italic">[Managed identity]</text>
+<line x1="48" y1="846.0" x2="1552" y2="846.0" stroke="#E2E8F0"/>
+<circle cx="59.0" cy="860.0" r="4" fill="#08427B"/><rect x="51.0" y="864.0" width="16" height="9" rx="4" fill="#08427B"/>
+<text x="78.0" y="869.3" font-size="12" fill="#334155" font-weight="normal" text-anchor="start">Person</text>
+<rect x="135.6" y="857.0" width="22" height="16" rx="4" fill="#6B7280" stroke="#5B626E"/>
+<text x="165.6" y="869.3" font-size="12" fill="#334155" font-weight="normal" text-anchor="start">External software system</text>
+<rect x="318.0" y="857.0" width="22" height="16" rx="4" fill="#FFFFFF" stroke="#94A3B8"/>
+<text x="348.0" y="869.3" font-size="12" fill="#334155" font-weight="normal" text-anchor="start">Infrastructure node</text>
+<path d="M473.4,860.0 A9,3 0 0 1 491.4,860.0 L491.4,871.0 A9,3 0 0 1 473.4,871.0 Z" fill="none" stroke="#334155" stroke-width="1.3"/>
+<path d="M473.4,860.0 A9,3 0 0 0 491.4,860.0" fill="none" stroke="#334155" stroke-width="1.3"/>
+<text x="501.4" y="869.3" font-size="12" fill="#334155" font-weight="normal" text-anchor="start">Database</text>
+<rect x="574.7" y="856.0" width="18" height="18" rx="4.5" fill="#FFFFFF" stroke="#CBD5E1"/>
+<use href="#i-lucide-box" xlink:href="#i-lucide-box" x="577.7" y="859.0" width="12" height="12" color="#334155" style="color:#334155"/>
+<text x="602.7" y="869.3" font-size="12" fill="#334155" font-weight="normal" text-anchor="start">Icon: what it is, or its Azure service</text>
+<rect x="805.8" y="857.0" width="22" height="16" rx="4" fill="#F7FAFD" stroke="#7C8A99" stroke-dasharray="4 3"/>
+<text x="835.8" y="869.3" font-size="12" fill="#334155" font-weight="normal" text-anchor="start">Boundary</text>
+<line x1="908.4" y1="865.0" x2="928.4" y2="865.0" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="938.4" y="869.3" font-size="12" fill="#334155" font-weight="normal" text-anchor="start">Relationship: what it does [technology]</text>
+</svg>

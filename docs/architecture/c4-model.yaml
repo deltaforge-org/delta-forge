@@ -1,0 +1,993 @@
+# The C4 model of DeltaForge: every element once, and the views that place them.
+#
+# Render the diagrams (dark, and light as <view>-light.svg), the pages beside this file and the two decks with:
+#   python tools/c4/render.py docs/architecture/c4-model.yaml
+# Each view places its elements by their centre on a 1600 x 900 canvas: [x, y] or [x, y, width, height]. Relationships
+# route orthogonally between the boxes they join, or along the sides and waypoints they name (tools/c4/README.md).
+
+product: DeltaForge
+svgDir: svg
+deck:
+  file: deltaforge-c4.pptx
+  kicker: ARCHITECTURE IN THE C4 MODEL
+  title: DeltaForge
+  subtitle: "How it is built and run, one question a view: who uses it and what it relies on, its clients and its core, the control plane, a compute node and the MCP server from inside, four journeys through them, and Azure."
+  note: "Every slide is drawn from one model, c4-model.yaml, as are the diagrams beside it. Click an element marked 'view inside' to zoom in; every slide links back to the map of views."
+footer: "DeltaForge"
+pages:
+  frontmatter: false
+  dir: .
+  index: README.md
+  # These pages are published unchanged to the public repository (scripts/release/publish-public-docs.sh), which does
+  # not carry the renderer, so the start page names it rather than linking it.
+  rendererLink: false
+indexTitle: "DeltaForge in the C4 model"
+indexShort: Architecture diagrams
+indexDescription: "Each view answers one question and keeps to a handful of elements: who uses DeltaForge and what it relies on, its clients and its core, the control plane and a compute node from inside, the MCP server, four journeys through them, and its deployment on Azure."
+indexPage:
+  title: "Architecture diagrams: DeltaForge in the C4 model"
+  intro: |
+    DeltaForge drawn in the [C4 model](https://c4model.com), one question a view so that no diagram carries more than a
+    handful of elements. Start with who uses DeltaForge and what it relies on, go down to its containers (first the
+    clients, then the core behind them) and into the control plane, a compute node and the MCP server. Four dynamic
+    views follow a statement, a sign-in, a pipeline run and a scale-out step by step, and two deployment views show
+    what `deploy/azure/modules/platform.bicep` creates on Azure. On every page, the line on top leads to the start, the
+    views it zooms out of and the views it zooms into; the line at its foot leads to the view before and after it here.
+
+    Every diagram follows the [C4 notation checklist](https://c4model.com/diagrams/checklist): a title naming its type
+    and scope, every element with its name, its type and technology and what it does, every line with what it does and
+    how, and a key to every colour, shape, icon, border and line style it uses. The diagrams are dark; each page links
+    its light version, and the deck comes in both.
+  seeAlso:
+    - {title: "DeltaForge architecture", path: "https://deltaforge.org/architecture"}
+    - {title: "Threat model", path: "https://github.com/deltaforge-org/delta-forge/blob/main/THREAT_MODEL.md"}
+    - {title: "Cloud deployment templates", path: deploy/README.md}
+columns: [Context, Containers, Components, Dynamic, Deployment]
+
+elements:
+  # ------------------------------------------------------------------------------------------------- people ---
+  engineer:
+    kind: person
+    name: Data engineer
+    description: Writes the SQL, pipelines and schedules of a workspace, and registers the files they load.
+    brief: Builds the pipelines.
+    detail: Writes a workspace's SQL scripts, pipelines and schedules in VS Code or the console, registers source files as tables, and runs and follows their runs.
+    ref: https://deltaforge.org/pipeline-workflow
+  analyst:
+    kind: person
+    name: Data analyst
+    description: Explores the catalog, queries tables and follows lineage, in the console or a BI tool.
+    brief: Queries the data.
+    detail: Browses the catalog, writes queries in the SQL editor, follows lineage, and reads the tables from Power BI, Tableau or .NET through the drivers.
+    ref: https://deltaforge.org/sql-engine
+  admin:
+    kind: person
+    name: Administrator
+    description: Manages users, roles and grants, connections, the vault, compute and the licence.
+    brief: Runs the deployment.
+    detail: Holds ACCOUNTADMIN or SECURITYADMIN, the roles that carry the admin scope. Manages users, roles and grants, identity providers, connections and the vault, the compute fleet's bounds and the licence.
+    ref: https://deltaforge.org/security
+
+  # ------------------------------------------------------------------------------------------- the product ---
+  deltaforge:
+    kind: system
+    name: DeltaForge
+    icon: lucide:database-zap
+    description: Registers files and databases as tables, runs SQL, pipelines and graph queries over Delta and Iceberg tables in your own storage, and keeps the catalog and lineage.
+    detail: "A control plane over a PostgreSQL catalog, compute nodes that run each statement and pipeline, and the clients that reach it: the console, the editor, the command line, the MCP server and the drivers. Table data stays in the customer's storage as open Delta and Iceberg."
+    ref: https://deltaforge.org/architecture
+    zoom: containers
+
+  # ------------------------------------------------------------------------------------------ external systems ---
+  storage:
+    kind: external
+    name: Object storage
+    tech: ADLS Gen2, S3, GCS, local
+    icon: lucide:hard-drive
+    description: The customer's storage, where every zone's tables live as Delta and Iceberg, and where source files land.
+    brief: Holds the tables and files.
+    detail: "Each zone is rooted in a storage location the customer owns. Managed tables are Delta (with Iceberg metadata when asked), and the table's own log decides its files and its schema; registered files stay where they are."
+    ref: https://deltaforge.org/table-format
+  sources:
+    kind: external
+    name: Source databases
+    tech: SQL Server, PostgreSQL, MySQL, Oracle
+    icon: lucide:database
+    description: Operational databases read as federated tables, without copying them first.
+    brief: Read as federated tables.
+    detail: Databases registered through a connection; their tables are read in place as external tables, with credentials from the vault.
+    ref: https://deltaforge.org/connectors
+  idp:
+    kind: external
+    name: Identity provider
+    tech: OpenID Connect
+    icon: lucide:shield-check
+    description: Signs people in by single sign-on; a role mapping decides the DeltaForge role they get.
+    brief: Single sign-on.
+    detail: "An OpenID Connect provider (Microsoft Entra ID, Okta and others) the control plane signs people in through, as a backend for the browser; passwords remain for deployments without one."
+    ref: https://deltaforge.org/security
+  git:
+    kind: external
+    name: Git hosting
+    tech: GitHub, Azure DevOps
+    icon: lucide:git-branch
+    description: Holds workspaces' SQL scripts and pipelines; the catalog mirrors what it holds.
+    brief: Scripts and pipelines.
+    detail: A workspace's repository is the source of its SQL scripts and pipelines; the catalog mirrors the commit synced.
+    ref: https://deltaforge.org/pipeline-workflow
+  bi:
+    kind: external
+    name: BI and analysis tools
+    tech: Power BI, Tableau, Excel, .NET
+    icon: lucide:chart-column
+    description: Read DeltaForge tables through the ODBC and ADBC drivers.
+    brief: Read through the drivers.
+    detail: Power BI (with DeltaForge's own connectors), Tableau, Excel, DBeaver and .NET applications query the tables through the ODBC and ADBC drivers.
+    ref: https://deltaforge.org/odbc
+  assistants:
+    kind: external
+    name: AI assistants
+    tech: Claude, Copilot, Cursor, Codex
+    icon: lucide:bot
+    tags: [ai]
+    description: Answer questions about the estate and the SQL dialect through the MCP server, as the person who signed in.
+    brief: Ask through MCP.
+    detail: Coding assistants and hosted assistants call the MCP server's tools; every call that reaches the catalog runs as the signed-in person, under their grants.
+    ref: https://deltaforge.org/mcp-server
+  mail:
+    kind: external
+    name: Mail service
+    tech: SMTP, Microsoft Graph
+    icon: lucide:mail
+    description: Delivers password resets and notifications.
+    brief: Sends mail.
+    detail: The control plane's mailer sends password reset codes and notifications through SMTP or Microsoft Graph.
+
+  # ------------------------------------------------------------------------------------------ containers ---
+  console:
+    kind: container
+    name: Web console
+    tech: React, in a browser
+    icon: lucide:layout-dashboard
+    shape: browser
+    description: "The GUI in a browser: the catalog, the SQL editor, pipelines."
+    brief: The GUI in a browser.
+    detail: "The GUI's single-page application, served by the bridge. Every call it makes presents the person's session as a bearer, so the bridge runs it as that person. The desktop app shows the same pages."
+    ref: https://deltaforge.org/features
+  vscode:
+    kind: container
+    name: VS Code extension
+    tech: TypeScript, webviews
+    icon: lucide:code-xml
+    description: "The GUI's menu and pages in the editor, and SQL language support."
+    brief: The GUI in the editor.
+    detail: "Its side bar is the GUI's menu and each entry opens the GUI's real page in a tab; the extension carries each page's calls with the person's shared sign-in, which it starts through the MCP server. Language support comes from the LSP."
+  cli:
+    kind: container
+    name: Command line
+    tech: Rust, delta-forge
+    icon: lucide:square-terminal
+    shape: terminal
+    description: "Statements, scripts, schedules, pipelines and run groups from a shell."
+    brief: Scripts the platform.
+    detail: "`delta-forge query`, `run`, `schedule`, `pipeline`, `batch` and `run-group`, signed in with the sign-in this machine shares."
+    ref: https://deltaforge.org/install-cli
+  mcp:
+    kind: container
+    name: MCP server
+    tech: Rust, rmcp
+    icon: lucide:sparkles
+    tags: [ai]
+    description: "DeltaForge's docs, parser and catalog as tools for AI assistants."
+    brief: Tools for assistants.
+    detail: "A per-user daemon behind a stdio proxy on a person's machine, or a service over streamable HTTP whose every call runs as the bearer it presents. Static tools (docs, syntax, lineage) run offline; catalog tools call the control plane."
+    ref: https://deltaforge.org/mcp-server
+    zoom: mcp-server
+  drivers:
+    kind: container
+    name: ODBC and ADBC drivers
+    tech: C++, Rust
+    icon: lucide:plug
+    description: "SQL and Arrow results for BI tools and applications."
+    brief: SQL for BI tools.
+    detail: The ODBC driver (C++) and the ADBC driver send statements to the control plane and read the answer's Arrow frames.
+    ref: https://deltaforge.org/odbc
+  bridge:
+    kind: container
+    name: Web bridge
+    tech: Rust, axum, port 3031
+    icon: lucide:route
+    description: "Serves the console and runs its commands as the person signed in."
+    brief: The console's server.
+    detail: "Serves the SPA, `/api/invoke` (the web counterpart of the desktop's IPC), the event stream and the statement relay. A command runs only with a credential the control plane confirms, on a client bound to it; commands that act on the server itself need an administrator."
+  cp:
+    kind: container
+    name: Control plane
+    tech: Rust, axum, port 3000
+    icon: lucide:server
+    description: "The one address clients know: sign-in, catalog, grants, scheduling, statement relay."
+    brief: The API and the brain.
+    detail: "Holds the catalog in PostgreSQL, signs people in, builds permission tokens, plans the fleet, schedules pipelines and relays every statement to the compute node it chooses, passing the node's frames back unchanged."
+    ref: https://deltaforge.org/control-plane
+    zoom: control-plane
+  node:
+    kind: container
+    name: Compute nodes
+    tech: Rust, DataFusion
+    icon: lucide:cpu
+    description: "Run statements and pipelines over the customer's storage."
+    brief: Run the work.
+    detail: "Workers admitted with a key of their own, holding no listener a client reaches. Each takes work from its long poll to the control plane and returns the answer over a sealed upload; the fleet grows and shrinks with the target the control plane publishes."
+    ref: https://deltaforge.org/compute-engine
+    zoom: compute-node
+  catalog:
+    kind: container
+    name: Catalog database
+    tech: PostgreSQL
+    icon: lucide:database
+    shape: cylinder
+    description: "Users, grants, zones, tables, workspaces, pipelines, runs, lineage."
+    brief: The catalog.
+    detail: "The control plane's store, and only the control plane opens it. It mirrors the tables' own logs for speed; a Delta or Iceberg table's log stays the authority for its files and schema."
+    ref: https://deltaforge.org/control-plane
+  secrets:
+    kind: container
+    name: Secret store
+    tech: OS keychain, Azure Key Vault
+    icon: lucide:key-round
+    shape: cylinder
+    description: "Passwords and connection credentials, by reference."
+    brief: Credentials by reference.
+    detail: Secrets are kept in the platform's secret store and referenced from the catalog; the control plane hands a node only what a statement's permission token grants.
+    ref: https://deltaforge.org/security
+
+  # ------------------------------------------------------------------------------- control plane components ---
+  cp_api:
+    kind: component
+    name: API and authentication
+    tech: axum routes, middleware
+    icon: lucide:shield
+    description: "Resolves every bearer to claims and checks scopes."
+    brief: Who is calling.
+    detail: "A session's scopes come from its person's roles: admin only for ACCOUNTADMIN or SECURITYADMIN, never for a device grant's session; a personal access token is held to what its owner holds now."
+    ref: https://deltaforge.org/security
+  cp_signin:
+    kind: component
+    name: Sign-in
+    tech: password, OIDC, device grant
+    icon: lucide:id-card
+    description: "Password, SSO, the shared device grant, sessions and the person's account."
+    brief: Signs people in.
+    detail: "Creates the session at sign-in under the session policy, serves `/account/me`, `/account/session/extend` and `/account/password` to the person, and the device grant (RFC 8628) that the editor, the command line and the MCP server share."
+    ref: https://deltaforge.org/security
+  cp_catalog:
+    kind: component
+    name: Catalog
+    tech: CatalogStore
+    icon: lucide:library
+    description: "Zones, tables, workspaces, pipelines, runs, roles, lineage."
+    brief: The catalog's API.
+    detail: The one store every catalog route reads and writes, behind the CatalogStore interface.
+    ref: https://deltaforge.org/control-plane
+  cp_tokens:
+    kind: component
+    name: Permission tokens
+    tech: AES-256-GCM, per-node key
+    icon: lucide:lock
+    description: "A statement's grants and credentials, sealed to its node."
+    brief: Grants, sealed.
+    detail: Built from the person's role grants for each statement, carrying the storage and vault credentials the statement needs, sealed under the key of the node it is for.
+    ref: https://deltaforge.org/security
+  cp_relay:
+    kind: component
+    name: Statement relay
+    tech: query_relay, statements
+    icon: lucide:route
+    description: "Places each statement on a node, relays its frames back."
+    brief: One entry point.
+    detail: "Chooses the node, holds a request while a scale-out starts, says go once the node's result upload has arrived and the client is still there, and relays the frames; a statement read in pieces outlives its responses."
+    ref: https://deltaforge.org/control-plane
+  cp_work:
+    kind: component
+    name: Work channel and admission
+    tech: long poll, signed requests
+    icon: lucide:waypoints
+    description: "Admits nodes and hands each its work over a long poll."
+    brief: Talks to nodes.
+    detail: "A node joins through one admission handshake and signs every request; it asks for work over a long poll, uploads results in sealed segments and fetches request bodies the same way."
+    ref: https://deltaforge.org/compute-engine
+  cp_fleet:
+    kind: component
+    name: Fleet planner
+    tech: scale target
+    icon: lucide:gauge
+    description: "Publishes how many workers each pool needs."
+    brief: Sizes the fleet.
+    detail: "Plans from the work in flight and publishes one replica target per pool; KEDA, delta-forge-scaler or the desktop's local applier starts and stops the workers."
+    ref: https://deltaforge.org/compute-autoscaling
+  cp_orchestration:
+    kind: component
+    name: Scheduling and runs
+    tech: schedules, run groups
+    icon: lucide:calendar-clock
+    description: "Fires schedules, runs pipelines, keeps the runs."
+    brief: Fires the pipelines.
+    detail: Schedules, batches and downstream runs become run groups whose members are placed on nodes like any statement; every run is kept with its status, timings and rows.
+    ref: https://deltaforge.org/pipeline-workflow
+  cp_mcp:
+    kind: component
+    name: MCP metadata surface
+    tech: /api/v1/mcp
+    icon: lucide:sparkles
+    tags: [ai]
+    description: "The read surface the MCP server's catalog tools call."
+    brief: Answers the MCP server.
+    detail: Estate search, dossiers, lineage, runs and the governed read (prepare, then run) for assistants, rate limited and audited.
+    ref: https://deltaforge.org/mcp-server
+
+  # ---------------------------------------------------------------------------------- compute node components ---
+  node_channel:
+    kind: component
+    name: Work channel client
+    tech: long poll, sealed upload
+    icon: lucide:refresh-cw
+    description: "Takes assignments over a long poll, uploads their answers."
+    brief: Takes the work.
+    detail: A node opens every connection itself; it reports heartbeats, usage and the tables it touched on the same signed path.
+    ref: https://deltaforge.org/compute-engine
+  node_session:
+    kind: component
+    name: Session builder
+    tech: DataFusion SessionContext
+    icon: lucide:blocks
+    description: "Builds the session a statement runs in, from its token."
+    brief: One session per request.
+    detail: "Registers the tables the token grants, with their credentials; no person's state outlives the request."
+    ref: https://deltaforge.org/compute-engine
+  node_engine:
+    kind: component
+    name: SQL and graph engine
+    tech: DataFusion, Cypher, GPU operators
+    icon: lucide:cpu
+    description: "Plans and runs SQL, DeltaForge's commands and Cypher."
+    brief: Runs the statement.
+    detail: DataFusion with DeltaForge's commands (MERGE, VACUUM, OPTIMIZE, ASSERT, DISCOVER and more), Cypher over graph tables, and GPU operators where a device is present.
+    ref: https://deltaforge.org/sql-engine
+  node_tables:
+    kind: component
+    name: Table formats
+    tech: Delta, Iceberg, object_store
+    icon: lucide:layers
+    description: "Reads and writes Delta and Iceberg from their own logs."
+    brief: Delta and Iceberg.
+    detail: "A table's file list and schema come from its own log, version-checked on every scan; the catalog only warms a cache."
+    ref: https://deltaforge.org/table-format
+  node_readers:
+    kind: component
+    name: File and database readers
+    tech: connectors
+    icon: lucide:files
+    description: "Read registered files and federated databases."
+    brief: Read external data.
+    detail: Format readers detect from content and read values as written; database connectors read federated tables in place.
+    ref: https://deltaforge.org/connectors
+
+  # ------------------------------------------------------------------------------------- MCP server components ---
+  mcp_proxy:
+    kind: component
+    name: Stdio proxy
+    tech: delta-forge-mcp
+    icon: lucide:cable
+    description: "What an assistant starts; relays to the person's daemon."
+    brief: Starts the daemon.
+    detail: Starts the daemon when none runs, and trims the tool list for clients that cap it.
+    ref: https://deltaforge.org/mcp-server
+  mcp_daemon:
+    kind: component
+    name: Daemon
+    tech: delta-forge-mcp-server
+    icon: lucide:server
+    description: "One per person, signed in with the shared sign-in."
+    brief: Serves the tools.
+    detail: Listens on loopback for its proxies, keeps the person's device token and follows a sign-in or sign-out made in another client.
+    ref: https://deltaforge.org/mcp-server
+  mcp_http:
+    kind: component
+    name: HTTP service
+    tech: streamable HTTP, /mcp
+    icon: lucide:cloud
+    description: "The tools as a service, each call as its bearer."
+    brief: Tools as a service.
+    detail: A bearer is accepted only when the control plane confirms it; the service holds no credential of its own.
+    ref: https://deltaforge.org/mcp-server
+  mcp_tools:
+    kind: component
+    name: Tools
+    tech: rmcp tool router
+    icon: lucide:wand-sparkles
+    description: "Docs, syntax, lineage offline; the catalog through the control plane."
+    brief: Ninety tools.
+    detail: Each described within 750 characters, with the server instructions routing a question to the tool that answers it.
+    ref: https://deltaforge.org/mcp-server
+  mcp_answers:
+    kind: component
+    name: Answers
+    tech: links, SQL layout
+    icon: lucide:link
+    description: "Lays out answers' SQL and links rows to the GUI."
+    brief: Links and SQL layout.
+    detail: A row that names a table, view, run, pipeline, schedule or workspace by id carries links to its page in the GUI.
+    ref: https://deltaforge.org/mcp-server
+  credentials_file:
+    kind: container
+    name: Shared sign-in
+    tech: ~/.deltaforge/credentials.json
+    icon: lucide:key-round
+    shape: folder
+    description: "One sign-in per control plane for every client."
+    brief: One sign-in per machine.
+    detail: Written owner-only by the MCP server and the command line, read per call by the editor extension.
+    ref: https://deltaforge.org/security
+  browser:
+    kind: external
+    name: Browser
+    tech: the person's own
+    icon: lucide:app-window
+    description: "Where the person approves the sign-in."
+    brief: Approves the sign-in.
+    detail: The control plane's /device page, where a sign-in made on the page approves the code the client shows.
+
+  # ---------------------------------------------------------------------------------- grouped and around ---
+  clients:
+    kind: container
+    name: Clients
+    tech: console bridge, editor, CLI, MCP, drivers
+    icon: lucide:users
+    description: "Every caller of the control plane, each presenting a bearer."
+    brief: Every caller.
+    detail: "The console's web bridge, the VS Code extension, the command line, the MCP server and the ODBC and ADBC drivers, drawn as one where a view is about what happens behind the control plane's address."
+    ref: https://deltaforge.org/architecture
+  ci:
+    kind: external
+    name: CI workflow
+    tech: GitHub Actions
+    icon: lucide:workflow
+    description: "Syncs a workspace to a commit and fires chosen schedules."
+    brief: Starts runs from a commit.
+    detail: "A workflow proves who it is with GitHub's OIDC token or a trigger key, never a person's credential, and may fire only the schedules its trigger lists."
+    ref: https://deltaforge.org/pipeline-workflow
+  applier:
+    kind: external
+    name: Scale applier
+    tech: KEDA, DeltaForge scaler
+    icon: lucide:scale
+    description: "Reads each pool's target and sets the number of workers."
+    brief: Applies the target.
+    detail: "KEDA on Azure Container Apps and Kubernetes, DeltaForge's own scaler on AWS ECS and Google Cloud Run, and the desktop app's local applier, which starts worker processes."
+    ref: https://deltaforge.org/compute-autoscaling
+  platform:
+    kind: external
+    name: Container platform
+    tech: Container Apps, Kubernetes, ECS, Cloud Run
+    icon: lucide:boxes
+    description: "Starts and stops the worker replicas."
+    brief: Runs the workers.
+    detail: The platform a deployment runs its workers on; it starts and stops replicas to the count the applier sets.
+    ref: deploy/README.md
+
+  # ----------------------------------------------------------------------------------------- Azure resources ---
+  az_cp_app:
+    kind: infra
+    name: Control plane app
+    tech: Azure Container App
+    icon: azure:container-app
+    description: "The control plane, public HTTPS ingress."
+    brief: The control plane.
+    detail: Runs the platform image as the control plane, with Premium NFS Azure Files at /data for its configuration and git workspaces.
+    ref: deploy/azure/modules/platform.bicep
+  az_gui_app:
+    kind: infra
+    name: GUI app
+    tech: Azure Container App
+    icon: azure:container-app
+    description: "The console and its bridge, public HTTPS ingress."
+    brief: The console.
+    detail: Serves the console and its bridge, and reaches the control plane at its HTTPS address.
+    ref: deploy/azure/modules/platform.bicep
+  az_compute_app:
+    kind: infra
+    name: Compute app
+    tech: Azure Container App, KEDA
+    icon: azure:container-app
+    description: "The workers, no ingress; KEDA holds the target."
+    brief: The workers.
+    detail: "Its KEDA metrics-api rule reads the control plane's scale target; the workers join with the user-assigned identity the control plane admits for the default pool."
+    ref: deploy/azure/modules/platform.bicep
+  az_env:
+    kind: infra
+    name: Container Apps environment
+    tech: Azure, in a virtual network
+    icon: azure:container-apps-environment
+    description: "Hosts the three apps, mounts the share."
+    brief: Hosts the apps.
+    detail: The managed environment the three apps run in, with the Azure Files share registered as its storage.
+    ref: deploy/azure/modules/platform.bicep
+  az_pg:
+    kind: infra
+    name: PostgreSQL flexible server
+    tech: Azure Database for PostgreSQL
+    icon: azure:sql-database
+    shape: cylinder
+    description: "The catalog database."
+    brief: The catalog.
+    detail: The catalog's server and database, optionally with Entra authentication.
+    ref: deploy/azure/modules/platform.bicep
+  az_blob:
+    kind: infra
+    name: Table storage
+    tech: Azure Storage, Blob
+    icon: azure:storage-account
+    shape: cylinder
+    description: "The default zone root, where tables live."
+    brief: The tables.
+    detail: Reached with managed identities; the control plane reads the logs for metadata, the workers read and write the tables.
+    ref: deploy/azure/modules/platform.bicep
+  az_files:
+    kind: infra
+    name: Configuration share
+    tech: Azure Files, Premium NFS
+    icon: azure:storage-account
+    shape: folder
+    description: "The control plane's durable /data."
+    brief: /data.
+    detail: Mounted at /data for the configuration and the git workspaces; query spill stays on local disk.
+    ref: deploy/azure/modules/platform.bicep
+  az_kv:
+    kind: infra
+    name: Key Vaults
+    tech: Azure Key Vault
+    icon: azure:key-vault
+    description: "Platform secrets and data source credentials."
+    brief: Secrets.
+    detail: One vault holds the platform's secrets (the database URL, initial passwords, the licence key, mail); a second holds data source credentials, read by the control plane and the workers.
+    ref: deploy/azure/modules/platform.bicep
+  az_identity:
+    kind: infra
+    name: Managed identities
+    tech: user-assigned
+    icon: azure:managed-identity
+    description: "Reach storage and vaults without a secret."
+    brief: Identities.
+    detail: A deployment identity and a compute identity, granted storage and vault roles; the compute identity is the one the control plane admits workers with.
+    ref: deploy/azure/modules/platform.bicep
+  az_logs:
+    kind: infra
+    name: Log Analytics
+    tech: Azure Monitor
+    icon: azure:log-analytics
+    description: "Collects the apps' logs."
+    brief: Logs.
+    detail: The workspace the Container Apps environment sends its logs to.
+    ref: deploy/azure/modules/platform.bicep
+
+views:
+  # ================================================================================================ LEVEL 1 ===
+  - id: system-context
+    short: Who uses it
+    column: 0
+    tag: "C4 LEVEL 1 · SYSTEM CONTEXT"
+    title: "System Context diagram for DeltaForge: the people and tools that use it"
+    teaser: Who uses DeltaForge, and the tools they reach it through.
+    description: "The people who build, query and run DeltaForge are above it; the BI tools and AI assistants that reach it on their behalf are at its sides."
+    elements:
+      engineer: [560, 255, 210, 165]
+      analyst: [800, 255, 210, 165]
+      admin: [1040, 255, 210, 165]
+      deltaforge: [800, 600, 640, 190]
+      bi: [205, 600, 290, 165]
+      assistants: [1395, 600, 290, 165]
+    relationships:
+      - {from: engineer, to: deltaforge, label: "Writes pipelines, registers files", tech: "VS Code, console, CLI", width: 150}
+      - {from: analyst, to: deltaforge, label: "Queries, follows lineage", tech: "Console, BI tools", width: 130}
+      - {from: admin, to: deltaforge, label: "Manages users, grants, compute", tech: Console, width: 140}
+      - {from: bi, to: deltaforge, label: Runs SQL, tech: "ODBC, ADBC", width: 100}
+      - {from: assistants, to: deltaforge, label: Asks as the person, tech: MCP, width: 110}
+    notes: |
+      An analyst's BI tool and an engineer's assistant act as the person who signed in, under that person's grants.
+      [What DeltaForge relies on](system-dependencies.md) is the other half of its context, and the
+      [containers view](containers.md) shows which part of DeltaForge each of these reaches.
+
+  - id: system-dependencies
+    short: What it relies on
+    column: 0
+    tag: "C4 LEVEL 1 · SYSTEM CONTEXT"
+    title: "System Context diagram for DeltaForge: the systems it relies on"
+    teaser: Where DeltaForge's data lives and comes from, and the services it relies on.
+    description: "The data DeltaForge reads and writes is to the left, the services that sign people in and hold its scripts to the right, and mail below."
+    elements:
+      deltaforge: [800, 450, 440, 290]
+      storage: [250, 365, 290, 165]
+      sources: [250, 575, 290, 165]
+      idp: [1350, 365, 290, 165]
+      git: [1350, 575, 290, 165]
+      mail: [800, 760, 290, 140]
+    relationships:
+      - {from: deltaforge, to: storage, label: Reads and writes tables, tech: "Delta, Iceberg", width: 120}
+      - {from: deltaforge, to: sources, label: Reads federated tables, tech: Native drivers, width: 120}
+      - {from: deltaforge, to: idp, label: Signs people in, tech: OIDC, width: 110}
+      - {from: deltaforge, to: git, label: Syncs scripts and pipelines, tech: Git over HTTPS, width: 120}
+      - {from: deltaforge, to: mail, label: Sends mail, tech: "SMTP, Graph", width: 90}
+    notes: |
+      Table data stays in the customer's storage: a Delta or Iceberg table's own log is the authority for its files and
+      its schema, and the catalog only mirrors it for speed. The [core containers view](containers-core.md) shows which
+      part of DeltaForge reaches each of these.
+
+  # ================================================================================================ LEVEL 2 ===
+  - id: containers
+    short: Clients
+    column: 1
+    up: system-context
+    tag: "C4 LEVEL 2 · CONTAINERS"
+    title: "Container diagram for DeltaForge: the clients and the one address they call"
+    teaser: The clients people use, and how each reaches the control plane.
+    description: "Every client calls the control plane, the one address it knows. The console and the editor's pages go through the web bridge, which calls as the person signed in."
+    elements:
+      vscode: [220, 262, 250, 155]
+      console: [500, 262, 250, 155]
+      cli: [780, 262, 250, 155]
+      mcp: [1060, 262, 250, 155]
+      drivers: [1340, 262, 250, 155]
+      bridge: [360, 700, 300, 150]
+      cp: [1020, 700, 700, 150]
+    relationships:
+      - {from: vscode, to: bridge, label: Carries its pages' calls, tech: "Bearer, HTTPS", width: 100}
+      - {from: console, to: bridge, label: Runs commands, tech: "Bearer, HTTPS", width: 100}
+      - {from: bridge, to: cp, label: Calls as the person, tech: HTTPS, width: 100}
+      - {from: cli, to: cp, label: Statements and runs, tech: HTTPS, width: 100}
+      - {from: mcp, to: cp, label: Reads the catalog, tech: HTTPS, width: 100}
+      - {from: drivers, to: cp, label: Statements, tech: Arrow frames, width: 90}
+    notes: |
+      The editor signs in through the MCP server's device grant and keeps the sign-in the command line shares
+      ([one sign-in](sign-in.md)). The desktop app runs the same containers on one machine: the GUI in its own window,
+      the control plane and the bridge in its process. What happens behind the control plane's address is the
+      [core containers view](containers-core.md).
+
+  - id: containers-core
+    short: Core
+    column: 1
+    up: system-dependencies
+    tag: "C4 LEVEL 2 · CONTAINERS"
+    title: "Container diagram for DeltaForge: the control plane, the compute nodes and the data"
+    teaser: What sits behind the control plane, and which container reaches the data.
+    description: "The clients call the control plane at the top. It keeps the catalog and the secrets on the right; the compute nodes below do the work and reach the data on both sides."
+    elements:
+      clients: [800, 230, 380, 130]
+      cp: [800, 470, 360, 200]
+      node: [800, 740, 360, 150]
+      storage: [240, 600, 300, 300]
+      catalog: [1330, 390, 280, 165]
+      secrets: [1330, 575, 280, 160]
+      sources: [1330, 755, 280, 150]
+    relationships:
+      - {from: clients, to: cp, label: "Statements, catalog calls", tech: HTTPS, width: 120}
+      - {from: cp, to: catalog, label: Reads and writes, tech: SQL, width: 90}
+      - {from: cp, to: secrets, label: Reads by reference, width: 90}
+      - {from: cp, to: storage, label: Reads table logs for metadata, tech: object_store, width: 120}
+      - {from: node, to: cp, label: "Asks for work, uploads answers", tech: "Long poll, sealed", width: 130}
+      - {from: node, to: storage, label: Reads and writes tables, tech: object_store, width: 110}
+      - {from: node, to: sources, label: Reads federated tables, tech: Native drivers, width: 110}
+    notes: |
+      A compute node opens every connection itself and holds no listener a client reaches. The control plane reads a
+      table's log only for its metadata; the nodes read and write the data. The control plane also signs people in
+      through the identity provider and syncs workspaces from git ([what it relies on](system-dependencies.md)).
+
+  # ================================================================================================ LEVEL 3 ===
+  - id: control-plane
+    short: "Control plane: callers"
+    column: 2
+    up: containers-core
+    tag: "C4 LEVEL 3 · COMPONENTS"
+    title: "Component diagram for the control plane: callers, sign-in and the catalog"
+    teaser: How the control plane decides who is calling, signs people in and serves the catalog.
+    description: "Every request is authenticated first, at the top. Sign-in, the MCP surface and the catalog's API are below it; what they rely on is outside the control plane at the foot."
+    elements:
+      clients: [800, 212, 400, 120]
+      cp_api: [800, 378, 420, 120]
+      cp_signin: [360, 560, 270, 150]
+      cp_mcp: [800, 560, 270, 150]
+      cp_catalog: [1240, 560, 270, 150]
+      idp: {at: [360, 775], size: [300, 120], desc: "Signs people in by single sign-on."}
+      catalog: {at: [1240, 767], size: [300, 140], desc: "Where the catalog is kept."}
+    boundaries:
+      - {label: Control plane, type: Container, rect: [200, 298, 1200, 347], labelAt: top-left}
+    relationships:
+      - {from: clients, to: cp_api, label: Calls with a bearer, tech: HTTPS, width: 110}
+      - {from: cp_api, to: cp_signin, label: Sign-in routes, width: 80}
+      - {from: cp_api, to: cp_mcp, label: MCP routes, width: 70}
+      - {from: cp_api, to: cp_catalog, label: Catalog routes, width: 80}
+      - {from: cp_mcp, to: cp_catalog, label: Reads through, width: 80}
+      - {from: cp_signin, to: idp, label: Single sign-on, tech: OIDC, width: 90}
+      - {from: cp_catalog, to: catalog, label: SQL, tech: PostgreSQL, width: 80}
+    notes: |
+      A session's scopes follow its person's roles, and a session made by the device grant never carries the admin
+      scope. The person's own account (`/account/me`, `/account/session/extend`, `/account/password`) needs no
+      administrator. How the control plane places work is the [next view](control-plane-work.md).
+
+  - id: control-plane-work
+    short: "Control plane: work"
+    column: 2
+    up: containers-core
+    tag: "C4 LEVEL 3 · COMPONENTS"
+    title: "Component diagram for the control plane: placing work on compute nodes"
+    teaser: How a statement or a pipeline run reaches a compute node, and how the fleet is sized.
+    description: "Statements come in at the top left and pipeline runs from the scheduler at the top right; both reach the nodes through the work channel, which the fleet planner watches."
+    elements:
+      clients: [560, 213, 460, 120]
+      cp_tokens: [200, 395, 270, 140]
+      cp_relay: [560, 395, 280, 140]
+      cp_orchestration: [1000, 395, 280, 140]
+      cp_work: [780, 585, 280, 140]
+      cp_fleet: [1250, 585, 270, 140]
+      node: [780, 778, 380, 120]
+    boundaries:
+      - {label: Control plane, type: Container, rect: [40, 305, 1370, 365], labelAt: top-right}
+    relationships:
+      - {from: clients, to: cp_relay, label: Statements, tech: HTTPS, width: 80, dx: 70}
+      - {from: cp_relay, to: cp_tokens, label: Builds the token, width: 80}
+      - {from: cp_relay, to: cp_work, label: Places on a node, width: 80}
+      - {from: cp_orchestration, to: cp_work, label: Places members, width: 80}
+      - {from: cp_fleet, to: cp_work, label: Reads the load, width: 80}
+      - {from: node, to: cp_work, label: "Polls, uploads", tech: Signed HTTPS, width: 100}
+    notes: |
+      A request that finds no room is held and counted, and the fleet planner raises the pool's target from it
+      ([fleet scaling](fleet-scaling.md)). The [statement](statement.md) and [pipeline run](pipeline-run.md) views follow
+      this path step by step.
+
+  - id: compute-node
+    short: Compute node
+    column: 2
+    up: containers-core
+    tag: "C4 LEVEL 3 · COMPONENTS"
+    title: Component diagram for a compute node
+    teaser: How a compute node takes a statement, runs it and reaches the data.
+    description: "Work comes from the control plane at the top; the data it reaches is at the sides."
+    compact: true
+    brief: [cp, storage, sources]
+    elements:
+      cp: [800, 200, 280, 90]
+      node_channel: [800, 350, 280, 110]
+      node_session: [420, 515, 240, 110]
+      node_engine: [800, 515, 280, 110]
+      node_tables: [640, 690, 240, 110]
+      node_readers: [1000, 690, 240, 110]
+      storage: [160, 690, 220, 110]
+      sources: [1380, 690, 220, 110]
+    boundaries:
+      - {label: Compute node, type: Container, rect: [285, 280, 870, 485], labelAt: bottom-right}
+    relationships:
+      - {from: node_channel, to: cp, label: "Polls, uploads sealed answers", tech: Signed HTTPS, width: 140}
+      - {from: node_channel, to: node_engine, label: Runs the assignment, width: 110}
+      - {from: node_engine, to: node_session, label: Opens a session, tech: Permission token, width: 100}
+      - {from: node_engine, to: node_tables, label: Reads and writes, width: 90, exit: [bottom, -100], entry: [top, 60]}
+      - {from: node_engine, to: node_readers, label: Reads, width: 60, exit: [bottom, 100], entry: [top, -100]}
+      - {from: node_tables, to: storage, label: "Logs and files", tech: object_store, width: 90}
+      - {from: node_readers, to: sources, label: Federated reads, tech: Native drivers, width: 100}
+    notes: |
+      A node holds no listener a client reaches and no person's state beyond a request. What it may touch, and with
+      which credentials, is the permission token the control plane seals to it for each piece of work.
+
+  - id: mcp-server
+    short: MCP server
+    column: 2
+    up: containers
+    tag: "C4 LEVEL 3 · COMPONENTS"
+    title: Component diagram for the MCP server
+    teaser: How an assistant reaches DeltaForge's tools, on a person's machine and as a service.
+    description: "An assistant on a person's machine comes in through the proxy on the left, a hosted one through the HTTP service; both reach the same tools and answers."
+    compact: true
+    brief: [assistants, cp, credentials_file]
+    elements:
+      assistants: [800, 200, 280, 90]
+      mcp_proxy: [440, 360, 240, 110]
+      mcp_http: [800, 360, 260, 110]
+      mcp_daemon: [440, 530, 240, 110]
+      mcp_tools: [800, 530, 260, 110]
+      mcp_answers: [1160, 530, 240, 110]
+      credentials_file: [440, 730, 240, 100]
+      cp: [800, 730, 260, 100]
+    boundaries:
+      - {label: MCP server, type: Container, rect: [290, 285, 1030, 325], labelAt: bottom-right}
+    relationships:
+      - {from: assistants, to: mcp_proxy, label: Starts, tech: stdio, width: 60, exit: [left, 0], entry: [top, 0], route: hv}
+      - {from: assistants, to: mcp_http, label: Calls with a bearer, tech: HTTPS, width: 100}
+      - {from: mcp_proxy, to: mcp_daemon, label: Relays, tech: Loopback TCP, width: 80}
+      - {from: mcp_daemon, to: mcp_tools, label: Calls, width: 50}
+      - {from: mcp_http, to: mcp_tools, label: Calls as the bearer, width: 100}
+      - {from: mcp_tools, to: mcp_answers, label: Finishes answers, width: 80}
+      - {from: mcp_daemon, to: credentials_file, label: Shares the sign-in, tech: File, width: 90}
+      - {from: mcp_tools, to: cp, label: Catalog calls, tech: HTTPS, width: 80}
+    notes: |
+      The HTTP service asks the control plane to confirm each bearer before a request reaches a tool, and holds no
+      credential of its own; the daemon signs in with the device grant the editor and the command line share.
+
+  # ================================================================================================ DYNAMIC ===
+  - id: statement
+    short: A statement
+    column: 3
+    up: containers
+    tag: "DYNAMIC · A STATEMENT"
+    title: Dynamic diagram for one statement from the console
+    teaser: The path one statement takes from the console to the data and back.
+    description: "Follow the numbers: the statement goes in at the top left and its answer comes back the same way."
+    compact: true
+    brief: [analyst, storage]
+    elements:
+      analyst: [200, 230, 200, 100]
+      console: [200, 470, 230, 120]
+      bridge: [580, 470, 230, 120]
+      cp: [980, 470, 260, 120]
+      node: [1380, 470, 240, 120]
+      storage: [1380, 740, 220, 100]
+    relationships:
+      - {from: analyst, to: console, n: 1, label: Runs a statement, tech: Browser, width: 100, explain: "The analyst runs a statement in the SQL editor."}
+      - {from: console, to: bridge, n: 2, label: Posts it with the session, tech: "Bearer, HTTPS", width: 110, shift: -30, explain: "The console posts it to the bridge with the person's session as its bearer."}
+      - {from: bridge, to: cp, n: 3, label: Relays it, tech: HTTPS, width: 90, shift: -30, explain: "The bridge relays it to the control plane as the caller."}
+      - {from: cp, to: node, n: 4, label: "Places it, seals a token", tech: Work channel, width: 110, shift: -30, explain: "The control plane checks the bearer, chooses a node, builds a permission token sealed to it, and hands the assignment over the node's long poll. It says go once the node's result upload has arrived."}
+      - {from: node, to: storage, n: 5, label: Reads the tables, tech: "Delta log, files", width: 100, explain: "The node reads the tables the token grants, their files and schema from their own logs."}
+      - {from: node, to: cp, n: 6, label: Uploads the frames, tech: Sealed upload, width: 100, shift: 30, explain: "The node streams the answer's Arrow frames up its sealed upload."}
+      - {from: cp, to: bridge, n: 7, label: Relays them unchanged, tech: HTTPS, width: 100, shift: 30, explain: "The control plane relays the frames as they come, adding only its own between whole frames."}
+      - {from: bridge, to: console, n: 8, label: Streams the rows, tech: HTTPS, width: 90, shift: 30, explain: "The bridge passes them to the console, which draws the rows as they arrive."}
+    notes: |
+      A driver, the command line or the MCP server posts to the control plane directly and the path is the same from
+      step 4. Nothing runs before the way back is open: the node starts only once its result upload has reached the
+      control plane and the caller is still there.
+
+  - id: sign-in
+    short: One sign-in
+    column: 3
+    up: containers
+    tag: "DYNAMIC · ONE SIGN-IN"
+    title: Dynamic diagram for one sign-in shared by every client
+    teaser: How one browser sign-in signs in the editor, the MCP server and the command line.
+    description: "Follow the numbers: the editor asks, the person approves in the browser, and the sign-in is kept where every client reads it."
+    compact: true
+    brief: [engineer, idp, browser, credentials_file]
+    elements:
+      engineer: [200, 220, 200, 100]
+      vscode: [200, 480, 230, 120]
+      mcp: [600, 480, 230, 120]
+      cp: [1060, 480, 260, 120]
+      browser: [1060, 220, 230, 100]
+      idp: [1420, 220, 220, 100]
+      credentials_file: [600, 740, 240, 100]
+      cli: [200, 740, 230, 114]
+    relationships:
+      - {from: engineer, to: vscode, n: 1, label: Clicks Sign in, tech: VS Code, width: 90, explain: "The engineer clicks Sign in in the DeltaForge side bar."}
+      - {from: vscode, to: mcp, n: 2, label: Calls login, tech: MCP tool, width: 80, explain: "The extension calls the MCP server's login tool."}
+      - {from: mcp, to: cp, n: 3, label: Starts a device grant, tech: "RFC 8628", width: 110, explain: "The MCP server asks the control plane for a device code; the extension copies it and opens the browser."}
+      - {from: browser, to: cp, n: 4, label: "Signs in, approves", tech: HTTPS, width: 100, explain: "The engineer signs in on the control plane's /device page and approves the code."}
+      - {from: cp, to: idp, n: 5, label: Single sign-on, tech: OIDC, width: 90, exit: [right, -20], entry: [bottom, 0], route: hv, explain: "With single sign-on the page signs the person in through the identity provider."}
+      - {from: mcp, to: credentials_file, n: 6, label: Keeps the session, tech: Owner-only file, width: 100, explain: "Polling the grant, the MCP server receives the session and keeps it in the shared file."}
+      - {from: cli, to: credentials_file, n: 7, label: Reads it too, tech: File, width: 80, explain: "The command line, and the extension for its pages, read the same sign-in."}
+    notes: |
+      The session a device grant issues never carries the admin scope. Signing out of any client ends it at the control
+      plane for all of them.
+
+  - id: pipeline-run
+    short: A pipeline run
+    column: 3
+    up: containers-core
+    tag: "DYNAMIC · A PIPELINE RUN"
+    title: Dynamic diagram for a pipeline run started by a commit
+    teaser: How a pushed commit becomes pipeline runs on the compute nodes, without a person's credential.
+    description: "Follow the numbers: a push at the top left starts the workflow, the control plane syncs and fires, and the nodes run the pipelines below."
+    elements:
+      engineer: [165, 250, 200, 160]
+      git: [540, 250, 270, 150]
+      ci: [1000, 250, 280, 150]
+      cp: [1000, 515, 320, 160]
+      catalog: [1440, 515, 240, 165]
+      node: [1000, 762, 320, 140]
+      storage: [500, 762, 280, 150]
+    relationships:
+      - {from: engineer, to: git, n: 1, label: Pushes a commit, tech: Git, width: 90, explain: "The engineer pushes a change to a workspace's SQL scripts or pipelines."}
+      - {from: git, to: ci, n: 2, label: Starts the workflow, tech: On push, width: 100, explain: "The push starts the repository's CI workflow."}
+      - {from: ci, to: cp, n: 3, label: "Asks to sync and fire", tech: "OIDC token, HTTPS", width: 110, explain: "The workflow trades GitHub's OIDC token for a short-lived trigger credential, then asks the control plane to sync the workspace to that commit and fire the schedules its trigger may fire."}
+      - {from: cp, to: git, n: 4, label: Syncs to the exact commit, tech: Git over HTTPS, width: 110, explain: "The control plane syncs the workspace to exactly that commit, and refuses one that is not on the branch."}
+      - {from: cp, to: catalog, n: 5, label: Queues the run group, tech: SQL, width: 90, explain: "Each schedule fires as one run group: its pipelines are ordered into waves from their lineage and queued in the catalog."}
+      - {from: cp, to: node, n: 6, label: Places each member, tech: Work channel, width: 100, shift: -50, dx: -80, explain: "As each wave becomes ready, every member is placed on a compute node when its attempt starts, and handed over the node's long poll."}
+      - {from: node, to: storage, n: 7, label: "Runs the pipeline's SQL", tech: "Delta, Iceberg", width: 100, explain: "The node runs the pipeline's statements against the tables."}
+      - {from: node, to: cp, n: 8, label: Reports the outcome, tech: Signed HTTPS, width: 100, shift: 50, dx: 80, explain: "The node reports the run's outcome. The control plane records it and starts the next wave, and the workflow follows the request to its conclusion."}
+    notes: |
+      A trigger belongs to one workspace and lists the schedules it may fire; an administrator creates it with either a
+      key or the GitHub repository, branch and workflow it trusts. A failed member skips the pipelines that depend on
+      it, and the rest of the group carries on unless the schedule says to stop.
+
+  - id: fleet-scaling
+    short: Fleet scaling
+    column: 3
+    up: control-plane-work
+    tag: "DYNAMIC · FLEET SCALING"
+    title: Dynamic diagram for the fleet growing to meet a statement
+    teaser: How a statement that finds no free worker starts one, and how the fleet shrinks again.
+    description: "Follow the numbers: a held statement raises the target at the top, the applier and the platform start a worker on the right, and the new worker takes the statement."
+    elements:
+      clients: [300, 250, 300, 150]
+      cp: [800, 250, 340, 160]
+      applier: [1330, 250, 300, 150]
+      platform: [1330, 640, 300, 150]
+      node: [800, 640, 340, 150]
+    relationships:
+      - {from: clients, to: cp, n: 1, label: Sends a statement, tech: HTTPS, width: 100, shift: -25, explain: "A statement arrives while no worker of its pool has room; the control plane holds it and counts it as waiting."}
+      - {from: applier, to: cp, n: 2, label: "Reads the pool's target", tech: Scoped token, width: 110, explain: "The fleet planner has raised the pool's target from the waiting work, within the pool's maximum and the licence. The applier reads it with a token limited to the scale target."}
+      - {from: applier, to: platform, n: 3, label: Sets the replica count, tech: Platform API, width: 100, explain: "The applier sets the number of workers on its platform."}
+      - {from: platform, to: node, n: 4, label: Starts a worker, tech: Container, width: 90, explain: "The platform starts a new worker."}
+      - {from: node, to: cp, n: 5, label: Joins the pool, tech: Pool identity, width: 90, shift: -50, dx: -75, explain: "The worker joins under a name of its own, proving its pool's identity."}
+      - {from: node, to: cp, n: 6, label: Takes the held statement, tech: Long poll, width: 110, shift: 50, dx: 80, explain: "The worker asks for work over its long poll and receives the held statement."}
+      - {from: cp, to: clients, n: 7, label: Relays the answer, tech: HTTPS, width: 100, shift: 25, explain: "The control plane relays the answer's frames to the caller as they arrive."}
+    notes: |
+      The target never falls while a worker of the pool holds work, and an applier lowers the count only after the
+      target has stayed lower for five minutes, so scaling in never cuts a query. The desktop app's local applier starts
+      worker processes the same way.
+
+  # ============================================================================================= DEPLOYMENT ===
+  - id: deployment-azure
+    short: "Azure: apps"
+    column: 4
+    up: containers-core
+    tag: "DEPLOYMENT · AZURE"
+    title: "Deployment diagram for DeltaForge on Azure: the apps and the data"
+    teaser: The three container apps deploy/azure/modules/platform.bicep creates, and the stores they reach.
+    description: "People and tools reach the two apps with public ingress at the top; the worker app has none and calls out. The catalog and the tables are on the right and below."
+    elements:
+      analyst: [500, 245, 210, 160]
+      bi: [1000, 245, 290, 150]
+      az_gui_app: [500, 470, 270, 135]
+      az_cp_app: [1000, 470, 270, 135]
+      az_compute_app: [1000, 730, 270, 150]
+      az_pg: [1420, 470, 250, 155]
+      az_blob: [1420, 735, 270, 170]
+    boundaries:
+      - {label: Container Apps environment, type: Azure, rect: [330, 380, 840, 440], labelAt: bottom-left}
+    relationships:
+      - {from: analyst, to: az_gui_app, label: Uses the console, tech: HTTPS, width: 90}
+      - {from: bi, to: az_cp_app, label: Runs SQL, tech: HTTPS, width: 80}
+      - {from: az_gui_app, to: az_cp_app, label: Calls as the person, tech: HTTPS, width: 100}
+      - {from: az_cp_app, to: az_pg, label: Catalog, tech: SQL, width: 70}
+      - {from: az_compute_app, to: az_cp_app, label: "Polls, uploads", tech: HTTPS, width: 90}
+      - {from: az_compute_app, to: az_blob, label: Reads and writes tables, tech: Managed identity, width: 110}
+      - {from: az_cp_app, to: az_blob, label: Reads table logs, tech: Managed identity, width: 90, exit: [right, 40], entry: [left, -40], via: [[1210, 510], [1210, 695]]}
+    notes: |
+      Only the console and the control plane have public ingress. The worker app's KEDA rule reads the scale target
+      the control plane publishes and holds the workers at it ([fleet scaling](fleet-scaling.md)). The identities,
+      vaults and platform services the apps use are the [next view](deployment-azure-platform.md).
+
+  - id: deployment-azure-platform
+    short: "Azure: platform"
+    column: 4
+    up: deployment-azure
+    tag: "DEPLOYMENT · AZURE"
+    title: "Deployment diagram for DeltaForge on Azure: identities, secrets and platform services"
+    teaser: Which identity each app uses, where the secrets are kept, and the share and logs around the apps.
+    description: "The control plane and the worker apps run in the environment on the left; the identities and vaults they use are on the right, the share and the logs below."
+    elements:
+      az_env: [400, 300, 300, 130]
+      az_cp_app: [800, 300, 270, 130]
+      az_compute_app: [800, 560, 270, 150]
+      az_kv: [1300, 300, 260, 135]
+      az_identity: [1300, 560, 260, 130]
+      az_files: [240, 565, 240, 145]
+      az_logs: [440, 770, 250, 120]
+    relationships:
+      - {from: az_env, to: az_cp_app, label: Runs, width: 50}
+      - {from: az_env, to: az_compute_app, label: Runs, width: 50, exit: [bottom, 100], entry: [left, 0], route: vh}
+      - {from: az_cp_app, to: az_kv, label: Reads its secrets, tech: Key Vault references, width: 110}
+      - {from: az_compute_app, to: az_identity, label: Joins and reads as, tech: Compute identity, width: 110}
+      - {from: az_identity, to: az_kv, label: Data source credentials, tech: Secrets User, width: 110}
+      - {from: az_env, to: az_files, label: "Mounts /data", tech: NFS, width: 80}
+      - {from: az_env, to: az_logs, label: Sends logs, width: 70}
+    notes: |
+      The control plane and the GUI run as their system identity and carry the deployment identity, which resolves
+      their Key Vault references (and signs in to PostgreSQL when the catalog uses Entra authentication). The worker app
+      carries the compute identity: the control plane admits workers by it, and it reaches the tables and the vault of
+      data source credentials. One vault holds the platform's secrets, the other the data source credentials.

@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-labelledby="title desc" font-family="&#x27;Segoe UI&#x27;, &#x27;Helvetica Neue&#x27;, Helvetica, Arial, sans-serif">
+<title id="title">DeltaForge: Dynamic diagram for the fleet growing to meet a statement</title>
+<desc id="desc">Follow the numbers: a held statement raises the target at the top, the applier and the platform start a worker on the right, and the new worker takes the statement.</desc>
+<defs><marker id="arrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L12,6 L0,11 z" fill="#7D8590"/></marker><symbol id="i-lucide-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol><symbol id="i-lucide-boxes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/></symbol><symbol id="i-lucide-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol><symbol id="i-lucide-scale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/></symbol><symbol id="i-lucide-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol><symbol id="i-lucide-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol></defs>
+<rect width="1600" height="900" fill="#0D1117"/>
+<rect x="48" y="34" width="168.5" height="22" rx="11" fill="#12253D"/>
+<text x="132.3" y="49.5" font-size="11.5" fill="#58A6FF" font-weight="bold" text-anchor="middle">DYNAMIC · FLEET SCALING</text>
+<text x="48.0" y="92.0" font-size="28" fill="#E6EDF3" font-weight="600" text-anchor="start">Dynamic diagram for the fleet growing to meet a statement</text>
+<text x="48.0" y="120.0" font-size="15" fill="#9DA7B3" font-weight="normal" text-anchor="start">Follow the numbers: a held statement raises the target at the top, the applier and the platform start a worker on the right, and the new worker takes the</text>
+<text x="48.0" y="140.0" font-size="15" fill="#9DA7B3" font-weight="normal" text-anchor="start">statement.</text>
+<polyline points="450.0,225.0 630.0,225.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1180.0,250.0 970.0,250.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1330.0,325.0 1330.0,565.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1180.0,640.0 970.0,640.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="750.0,565.0 750.0,330.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="850.0,565.0 850.0,330.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="630.0,275.0 450.0,275.0" fill="none" stroke="#7D8590" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<g><title>Clients: The console&#x27;s web bridge, the VS Code extension, the command line, the MCP server and the ODBC and ADBC drivers, drawn as one where a view is about what happens behind the control plane&#x27;s address.</title>
+<rect x="150.0" y="175.0" width="300.0" height="150.0" rx="12" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<rect x="283.0" y="183.5" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-users" xlink:href="#i-lucide-users" x="288.0" y="188.5" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="300.0" y="243.7" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Clients</text>
+<text x="300.0" y="259.9" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: console bridge, editor, CLI, MCP,</text>
+<text x="300.0" y="274.9" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">drivers]</text>
+<text x="300.0" y="296.4" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">Every caller of the control plane, each presenting</text>
+<text x="300.0" y="312.4" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">a bearer.</text>
+</g>
+<a href="control-plane.svg" xlink:href="control-plane.svg">
+<g><title>Control plane: Holds the catalog in PostgreSQL, signs people in, builds permission tokens, plans the fleet, schedules pipelines and relays every statement to the compute node it chooses, passing the node&#x27;s frames back unchanged.</title>
+<rect x="630.0" y="170.0" width="340.0" height="160.0" rx="12" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<rect x="783.0" y="191.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-server" xlink:href="#i-lucide-server" x="788.0" y="196.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="800.0" y="251.2" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Control plane</text>
+<text x="800.0" y="267.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: Rust, axum, port 3000]</text>
+<text x="800.0" y="288.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">The one address clients know: sign-in, catalog, grants,</text>
+<text x="800.0" y="304.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">scheduling, statement relay.</text>
+<rect x="886.7" y="161.0" width="75.3" height="18" rx="9" fill="#0D1117" stroke="#58A6FF" stroke-width="1"/>
+<text x="924.4" y="173.6" font-size="10.5" fill="#58A6FF" font-weight="bold" text-anchor="middle">view inside ›</text>
+</g>
+</a>
+<g><title>Scale applier: KEDA on Azure Container Apps and Kubernetes, DeltaForge&#x27;s own scaler on AWS ECS and Google Cloud Run, and the desktop app&#x27;s local applier, which starts worker processes.</title>
+<rect x="1180.0" y="175.0" width="300.0" height="150.0" rx="12" fill="#6B7280" stroke="#8B929D" stroke-width="1.2"/>
+<rect x="1313.0" y="191.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-scale" xlink:href="#i-lucide-scale" x="1318.0" y="196.0" width="24.0" height="24.0" color="#4B5563" style="color:#4B5563"/>
+<text x="1330.0" y="251.2" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Scale applier</text>
+<text x="1330.0" y="267.4" font-size="12.0" fill="#E5E7EB" font-weight="normal" text-anchor="middle">[Software System: KEDA, DeltaForge scaler]</text>
+<text x="1330.0" y="288.9" font-size="12.5" fill="#E5E7EB" font-weight="normal" text-anchor="middle">Reads each pool&#x27;s target and sets the number of</text>
+<text x="1330.0" y="304.9" font-size="12.5" fill="#E5E7EB" font-weight="normal" text-anchor="middle">workers.</text>
+</g>
+<g><title>Container platform: The platform a deployment runs its workers on; it starts and stops replicas to the count the applier sets.</title>
+<rect x="1180.0" y="565.0" width="300.0" height="150.0" rx="12" fill="#6B7280" stroke="#8B929D" stroke-width="1.2"/>
+<rect x="1313.0" y="581.5" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-boxes" xlink:href="#i-lucide-boxes" x="1318.0" y="586.5" width="24.0" height="24.0" color="#4B5563" style="color:#4B5563"/>
+<text x="1330.0" y="641.6" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Container platform</text>
+<text x="1330.0" y="657.9" font-size="12.0" fill="#E5E7EB" font-weight="normal" text-anchor="middle">[Software System: Container Apps, Kubernetes, ECS,</text>
+<text x="1330.0" y="672.9" font-size="12.0" fill="#E5E7EB" font-weight="normal" text-anchor="middle">Cloud Run]</text>
+<text x="1330.0" y="694.4" font-size="12.5" fill="#E5E7EB" font-weight="normal" text-anchor="middle">Starts and stops the worker replicas.</text>
+</g>
+<a href="compute-node.svg" xlink:href="compute-node.svg">
+<g><title>Compute nodes: Workers admitted with a key of their own, holding no listener a client reaches. Each takes work from its long poll to the control plane and returns the answer over a sealed upload; the fleet grows and shrinks with the target the control plane publishes.</title>
+<rect x="630.0" y="565.0" width="340.0" height="150.0" rx="12" fill="#2F7CC7" stroke="#5A9BDB" stroke-width="1.2"/>
+<rect x="783.0" y="581.0" width="34.0" height="34.0" rx="8.1" fill="#EAF2FB"/>
+<use href="#i-lucide-cpu" xlink:href="#i-lucide-cpu" x="788.0" y="586.0" width="24.0" height="24.0" color="#2869AA" style="color:#2869AA"/>
+<text x="800.0" y="641.1" font-size="17.0" fill="#FFFFFF" font-weight="bold" text-anchor="middle">Compute nodes</text>
+<text x="800.0" y="657.4" font-size="12.0" fill="#E1EEFA" font-weight="normal" text-anchor="middle">[Container: Rust, DataFusion]</text>
+<text x="800.0" y="678.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">Run statements and pipelines over the customer&#x27;s</text>
+<text x="800.0" y="694.9" font-size="12.5" fill="#E1EEFA" font-weight="normal" text-anchor="middle">storage.</text>
+<rect x="886.7" y="556.0" width="75.3" height="18" rx="9" fill="#0D1117" stroke="#58A6FF" stroke-width="1"/>
+<text x="924.4" y="568.6" font-size="10.5" fill="#58A6FF" font-weight="bold" text-anchor="middle">view inside ›</text>
+</g>
+</a>
+<rect x="473.3" y="207.5" width="133.4" height="35.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<circle cx="489.3" cy="221.5" r="11" fill="#E6EDF3"/>
+<text x="489.3" y="225.8" font-size="12" fill="#0D1117" font-weight="bold" text-anchor="middle">1</text>
+<text x="553.0" y="222.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Sends a statement</text>
+<text x="553.0" y="236.5" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[HTTPS]</text>
+<rect x="1013.5" y="225.0" width="123.0" height="50.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<circle cx="1029.5" cy="239.0" r="11" fill="#E6EDF3"/>
+<text x="1029.5" y="243.3" font-size="12" fill="#0D1117" font-weight="bold" text-anchor="middle">2</text>
+<text x="1088.0" y="240.0" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Reads the pool&#x27;s</text>
+<text x="1088.0" y="255.0" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">target</text>
+<text x="1088.0" y="269.0" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[Scoped token]</text>
+<rect x="1271.8" y="420.0" width="116.5" height="50.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<circle cx="1287.8" cy="434.0" r="11" fill="#E6EDF3"/>
+<text x="1287.8" y="438.3" font-size="12" fill="#0D1117" font-weight="bold" text-anchor="middle">3</text>
+<text x="1343.0" y="435.0" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Sets the replica</text>
+<text x="1343.0" y="450.0" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">count</text>
+<text x="1343.0" y="464.0" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[Platform API]</text>
+<rect x="1017.8" y="622.5" width="114.5" height="35.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<circle cx="1033.8" cy="636.5" r="11" fill="#E6EDF3"/>
+<text x="1033.8" y="640.8" font-size="12" fill="#0D1117" font-weight="bold" text-anchor="middle">4</text>
+<text x="1088.0" y="637.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Starts a worker</text>
+<text x="1088.0" y="651.5" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[Container]</text>
+<rect x="620.1" y="430.0" width="109.8" height="35.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<circle cx="636.1" cy="444.0" r="11" fill="#E6EDF3"/>
+<text x="636.1" y="448.3" font-size="12" fill="#0D1117" font-weight="bold" text-anchor="middle">5</text>
+<text x="688.0" y="445.0" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Joins the pool</text>
+<text x="688.0" y="459.0" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[Pool identity]</text>
+<rect x="874.4" y="422.5" width="111.1" height="50.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<circle cx="890.4" cy="436.5" r="11" fill="#E6EDF3"/>
+<text x="890.4" y="440.8" font-size="12" fill="#0D1117" font-weight="bold" text-anchor="middle">6</text>
+<text x="943.0" y="437.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Takes the held</text>
+<text x="943.0" y="452.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">statement</text>
+<text x="943.0" y="466.5" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[Long poll]</text>
+<rect x="475.1" y="257.5" width="129.8" height="35.0" rx="5" fill="#0D1117" fill-opacity="0.94"/>
+<circle cx="491.1" cy="271.5" r="11" fill="#E6EDF3"/>
+<text x="491.1" y="275.8" font-size="12" fill="#0D1117" font-weight="bold" text-anchor="middle">7</text>
+<text x="553.0" y="272.5" font-size="12.0" fill="#E6EDF3" font-weight="normal" text-anchor="middle">Relays the answer</text>
+<text x="553.0" y="286.5" font-size="11.0" fill="#8D96A0" font-weight="normal" text-anchor="middle" font-style="italic">[HTTPS]</text>
+<line x1="48" y1="846.0" x2="1552" y2="846.0" stroke="#30363D"/>
+<rect x="48.0" y="857.0" width="22" height="16" rx="4" fill="#2F7CC7" stroke="#5A9BDB"/>
+<text x="78.0" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Container</text>
+<rect x="151.6" y="857.0" width="22" height="16" rx="4" fill="#6B7280" stroke="#8B929D"/>
+<text x="181.6" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">External software system</text>
+<rect x="335.9" y="856.0" width="18" height="18" rx="4.5" fill="#EAF2FB" stroke="#30363D"/>
+<use href="#i-lucide-box" xlink:href="#i-lucide-box" x="338.9" y="859.0" width="12" height="12" color="#334155" style="color:#334155"/>
+<text x="363.9" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Icon: what it is</text>
+<rect x="459.5" y="857.0" width="26" height="16" rx="8" fill="#0D1117" stroke="#58A6FF"/>
+<path d="M469.5,861.0 l4,4 l-4,4" fill="none" stroke="#58A6FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="491.5" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Has a view of its inside</text>
+<line x1="633.3" y1="865.0" x2="653.3" y2="865.0" stroke="#7D8590" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="663.3" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Relationship: what it does [technology]</text>
+<circle cx="901.5" cy="865.0" r="9" fill="#E6EDF3"/>
+<text x="901.5" y="869.0" font-size="10.5" fill="#0D1117" font-weight="bold" text-anchor="middle">1</text>
+<text x="920.5" y="869.3" font-size="12" fill="#C9D1D9" font-weight="normal" text-anchor="start">Step, in order</text>
+</svg>
