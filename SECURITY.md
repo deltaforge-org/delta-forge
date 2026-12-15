@@ -42,5 +42,5 @@ images are signed with cosign.
 
 ## How DeltaForge is threat-modeled
 
-[THREAT_MODEL.md](THREAT_MODEL.md) describes the system, its trust boundaries, the threats we design against and
-the controls that answer them, and the settings an operator uses to harden a deployment.
+[THREAT_MODEL.md](THREAT_MODEL.md) describes how DeltaForge is threat-modeled, draws its components, data flows and
+trust boundaries, and says how each boundary is guarded.
