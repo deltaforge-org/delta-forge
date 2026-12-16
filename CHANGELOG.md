@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial repository bootstrap. No public releases yet.
 
+## [1.8.0] - 2026-12-16
+
+DeltaForge 1.8.0 keeps folders of subsurface files loaded in Delta, lets several compute nodes share one write, and makes connection checks tell the truth.
+
+- **Folders kept in Delta.** `SSLOAD` loads a folder of files of one subsurface format into Delta tables. Run again, it reads only new and changed files, and each file is checked and its rows proven against it before anyone can query them.
+- **One write, several nodes.** `PARALLEL INSERT INTO` and `PARALLEL CREATE DELTA TABLE ... AS` take `NODES n` to share a large write across compute nodes.
+- **Connection checks you can trust.** A test reaches a database or storage account the way queries do, explains every failure, and no longer passes when it could not check the credentials. PostgreSQL and MySQL connections with SSL switched on are encrypted.
+- **Private repositories with a GitHub App.** A GitHub connection can sign in with a GitHub App, and every repository sync reads private repositories with its connection's own credential.
+- **Single sign-on first.** When your organization has a provider, people sign in through it, and password sign-in is kept for emergencies.
+- **Queries run when there is memory.** A compute node takes a query whenever it has memory to run it; a large desktop no longer turns queries away with gigabytes free. When memory really is short, the query says "Memory pressure, try again later" with the node's figures.
+- **Table fixes.** `CLONE`, `RESTORE`, overwrite and `VACUUM` no longer lose rows or bring deleted rows back.
+- **Improvements to the licensing model.**
+
+### Before you upgrade
+
+- Deep clones made with 1.7.0 or earlier from a table with deletion vectors can hold rows the source had deleted. Clone them again.
+- Update the desktop app, the VS Code extension and the drivers together with the control plane.
+
+<!-- built from da7a2f0994aa99ddb4dbff15e61deec597ac7bb0 -->
+
 ## [1.7.0] - 2026-12-13
 
 DeltaForge 1.7.0 brings subsurface and energy data in natively, adds enterprise single sign-on, and runs compute as a managed fleet.
