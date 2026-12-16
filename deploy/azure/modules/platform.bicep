@@ -1,7 +1,7 @@
-// DeltaForge on Azure Container Apps: the one layout behind the per-tier
-// Marketplace wrappers (community.bicep, standard.bicep, professional.bicep).
-// Each wrapper sets only `tier` and `maxComputeNodes` and instantiates this
-// module; the body is never copied per tier (single code path).
+// DeltaForge on Azure Container Apps: the one layout behind the Marketplace
+// plan wrappers (licensed.bicep for every license key, payg.bicep for Azure
+// billing). Each wrapper sets only `tier` and `maxComputeNodes` and
+// instantiates this module; the body is never copied per plan (single code path).
 //
 // The layout (docs/design/compute-single-entry-plan.md E12, E14, after SQLFlow's
 // deploy/bicep/):
@@ -23,10 +23,10 @@
 //     PostgreSQL with it (6b.6).
 
 // =============================== Tier / pool ================================
-@description('Plan this template is packaged for (community | standard | professional, or payg for Azure Marketplace pay per use). Informational; drives resource tags only.')
+@description('Plan this template is packaged for (licensed, or payg for Azure Marketplace pay per use). Informational; drives resource tags only.')
 param tier string
 
-@description('Most replicas of the worker app. The control-plane app runs no compute node of its own, so this is every node the license permits; the tier wrappers keep one in hand for the replica a new revision starts before the old one stops.')
+@description('Most replicas of the worker app. The control-plane app runs no compute node of its own, so it bounds the nodes the license permits (the autoscaler clamps the pool to the license); keep one in hand for the replica a new revision starts before the old one stops.')
 @minValue(1)
 @maxValue(64)
 param maxComputeNodes int

@@ -1,6 +1,8 @@
 # DeltaForge on Azure (Bicep)
 
-DeltaForge ships **two** Azure shapes. Pick by how much you want to run:
+Turn incoming files into Delta tables in your Azure subscription. Schedule new deliveries and explore connections across those tables without maintaining a second database.
+
+Choose how to run DeltaForge on Azure.
 
 **1. Container Apps (recommended, and the Marketplace / one-click path).**
 A control-plane app, a GUI app and a worker app that Container Apps scales on the
@@ -8,11 +10,13 @@ target the control plane publishes (docs/design/compute-single-entry-plan.md E12
 E14, after SQLFlow's `deploy/bicep/`). Every client sends its statements to the
 control-plane app, which picks a worker and relays the answer; workers accept no
 connection and reach the control plane themselves. This is what the
-[install page](https://deltaforge.org/install) deploys (`community.bicep` /
-`standard.bicep` / `professional.bicep`, all thin wrappers over
-`modules/platform.bicep`). See **Container Apps layout** below.
+[install page](https://deltaforge.org/install) deploys (`licensed.bicep`, a thin
+wrapper over `modules/platform.bicep`; one template for every license key, since
+the installed key sets the tier and the control plane's autoscaler clamps the
+pool to the key's node allowance. It replaced `community.bicep`,
+`standard.bicep` and `professional.bicep` on 2026-12-16). See **Container Apps layout** below.
 
-The same layout can be paid for two ways. The license tiers take a DeltaForge
+The same layout can be paid for two ways. `licensed.bicep` takes a DeltaForge
 license key. `payg.bicep`, an Azure Marketplace managed application plan, takes
 none: Microsoft bills the compute it uses per DFCU on the customer's Azure
 invoice, every feature is included, and the customer sets the nodes and an
@@ -206,7 +210,7 @@ change the database's password under the running apps.
 
 ```bash
 KV=<keyVaultName output>
-az deployment group create -g <RESOURCE_GROUP> -f deploy/azure/standard.bicep   -p computeImage=ghcr.io/deltaforge-org/deltaforge-compute:<version>      image=ghcr.io/deltaforge-org/deltaforge-server:<version>      guiImage=ghcr.io/deltaforge-org/deltaforge-gui:<version>      scaleTargetTokenSecretName=<secret> licenseKey=<key> adminPassword=<password>      engineerPassword="$(az keyvault secret show --vault-name "$KV" -n deltaforge-engineer-password --query value -o tsv)"      pgAdminPassword="$(az keyvault secret show --vault-name "$KV" -n deltaforge-postgres-password --query value -o tsv)"
+az deployment group create -g <RESOURCE_GROUP> -f deploy/azure/licensed.bicep   -p computeImage=ghcr.io/deltaforge-org/deltaforge-compute:<version>      image=ghcr.io/deltaforge-org/deltaforge-server:<version>      guiImage=ghcr.io/deltaforge-org/deltaforge-gui:<version>      scaleTargetTokenSecretName=<secret> licenseKey=<key> adminPassword=<password>      engineerPassword="$(az keyvault secret show --vault-name "$KV" -n deltaforge-engineer-password --query value -o tsv)"      pgAdminPassword="$(az keyvault secret show --vault-name "$KV" -n deltaforge-postgres-password --query value -o tsv)"
 ```
 
 Deploying the Marketplace offer again from the portal generates new passwords; use the
@@ -235,7 +239,7 @@ Once an hour the control plane sends the DFCU used since its last accepted
 report to the Marketplace metering service, against the managed application
 named by its resource group's `managedBy`. If Microsoft answers that there is
 no such purchase or that it is suspended or cancelled, statements are refused
-until a report is accepted again; usage that cannot be reported for 72 hours
+until a report is accepted again; usage that cannot be reported for 24 hours
 stops them too. The deployment must run as a Marketplace managed application:
 deployed into a plain resource group it refuses statements.
 
@@ -260,8 +264,8 @@ Package it with `package-marketplace.sh payg` (it uses
 
 ## Single sign-on (Microsoft Entra ID)
 
-**Tier templates (the Marketplace offers).** `community.bicep`, `standard.bicep`,
-`professional.bicep` and `payg.bicep` take an app registration made outside them,
+**Plan templates (the Marketplace offers).** `licensed.bicep` and `payg.bicep`
+take an app registration made outside them,
 because a Marketplace template carries Azure resources only (the Microsoft Graph
 extension fails Microsoft's template checks, ARM-TTK "URIs Should Be Properly
 Constructed"):
@@ -296,7 +300,7 @@ Once an hour the control plane sends the DFCU used since its last accepted
 report to the Marketplace metering service, against the managed application
 named by its resource group's `managedBy`. If Microsoft answers that there is
 no such purchase or that it is suspended or cancelled, statements are refused
-until a report is accepted again; usage that cannot be reported for 72 hours
+until a report is accepted again; usage that cannot be reported for 24 hours
 stops them too. The deployment must run as a Marketplace managed application:
 deployed into a plain resource group it refuses statements.
 
@@ -321,12 +325,12 @@ Package it with `package-marketplace.sh payg` (it uses
 
 ## Single sign-on (Microsoft Entra ID)
 
-The tier templates (`community.bicep`, `standard.bicep`, `professional.bicep`,
-`payg.bicep`, all over `modules/platform.bicep`) and `containerapps.bicep` can create
+The plan templates (`licensed.bicep` and `payg.bicep`, both over
+`modules/platform.bicep`) and `containerapps.bicep` can create
 and own the app registration people sign in with:
 
 ```sh
-az deployment group create -g <resource group> -f deploy/azure/standard.bicep \
+az deployment group create -g <resource group> -f deploy/azure/licensed.bicep \
   -p <your parameters> \
   -p provisionEntraApp=true entraAllowedGroupObjectId=<object id of the group that may sign in>
 ```

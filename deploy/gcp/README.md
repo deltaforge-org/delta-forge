@@ -1,10 +1,6 @@
 # DeltaForge on GCP (Terraform)
 
-DeltaForge on Google Cloud, the analogue of [`deploy/azure`](../azure) and
-[`deploy/aws`](../aws). One `terraform apply` provisions and bootstraps everything
-with no manual steps: a public **platform VM** plus a **Cloud Run worker pool**
-of compute workers that `delta-forge-scaler` holds at the target the control
-plane publishes (docs/design/compute-single-entry-plan.md 4.17).
+Give analysts a shared place to query Delta tables in Google Cloud. When more people run queries, the worker pool can grow with demand. One `terraform apply` sets up the platform VM and a pool of Cloud Run workers.
 
 The platform VM is the only public surface (Caddy terminates HTTPS on `443`); the
 workers have **no endpoint**: each polls the control plane for work over the VPC

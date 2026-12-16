@@ -1,12 +1,8 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
-  DeltaForge on AWS with compute workers that scale on the target the control
-  plane publishes (docs/design/compute-single-entry-plan.md E14, E16, 4.17). An
-  RDS for PostgreSQL catalog (TLS), EFS for /data, an S3 bucket for Delta/zone
-  table data, Secrets Manager for generated secrets, the Platform on ECS Fargate
-  behind a Network Load Balancer, one ECS service of compute workers with no load
-  balancer, and delta-forge-scaler, which sets that service's desired count to
-  the published target.
+  Give teams a shared DeltaForge workspace on AWS and scale compute workers
+  as query demand changes. The stack provisions the web console, a catalog,
+  storage for Delta tables on S3 and a pool of workers on ECS Fargate.
 
 # ---------------------------------------------------------------------------
 # Parameters - this template IS the deployment interface (mirrors the Bicep).

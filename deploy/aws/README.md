@@ -1,7 +1,6 @@
 # DeltaForge on AWS (CloudFormation)
 
-Single-node DeltaForge on AWS, the analogue of [`deploy/azure`](../azure). One
-CloudFormation stack provisions and bootstraps everything with no manual steps:
+Turn files in S3 into Delta tables and give your team a shared web console for queries and scheduled loads. One CloudFormation stack sets up a single DeltaForge node in your AWS account.
 
 ![DeltaForge on AWS: a Network Load Balancer fronts an ECS Fargate task running Caddy and the platform, with RDS PostgreSQL in the VPC and S3, Secrets Manager and an IAM task role alongside](deltaforge-aws-architecture.svg)
 

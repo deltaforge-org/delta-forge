@@ -15,7 +15,7 @@
 # so no GHCR credentials are required either.
 #
 # After import, deploy the bicep pointing at the ACR, e.g.:
-#   az deployment group create -g <rg> -f deploy/azure/community.bicep -p \
+#   az deployment group create -g <rg> -f deploy/azure/licensed.bicep -p \
 #     image=<acr>.azurecr.io/deltaforge-server:<version> \
 #     computeImage=<acr>.azurecr.io/deltaforge-compute:<version> \
 #     guiImage=<acr>.azurecr.io/deltaforge-gui:<version> \

@@ -4,12 +4,15 @@
 # ======================
 #
 # Build the Azure Marketplace "Azure Application" offer artifacts: the plans of
-# the DeltaForge offer, one a license tier (community, standard, professional),
-# and the one plan of the DeltaForge Subsurface QC offer (subsurface-qc).
+# the DeltaForge offer (licensed: bring your own license key, every license on
+# one template; payg: billed per DFCU through the Marketplace), and the one plan
+# of the DeltaForge Subsurface QC offer (subsurface-qc).
 #
 # Each plan is a template and its deployment wizard:
-#   community, standard, professional
-#       deploy/azure/<tier>.bicep and deploy/azure/createUiDefinition.json
+#   licensed
+#       deploy/azure/licensed.bicep and deploy/azure/createUiDefinition.json
+#   payg
+#       deploy/azure/payg.bicep and deploy/azure/createUiDefinition.payg.json
 #   subsurface-qc
 #       delta-forge-subsurface-qc/deploy/azure/main.bicep and
 #       delta-forge-subsurface-qc/deploy/azure/createUiDefinition.json
@@ -48,9 +51,8 @@
 #     absent.
 #
 # Usage:
-#   bash deploy/azure/package-marketplace.sh                     # the three tiers
-#   bash deploy/azure/package-marketplace.sh community           # one tier only
-#   bash deploy/azure/package-marketplace.sh community standard  # a subset
+#   bash deploy/azure/package-marketplace.sh                     # licensed and payg
+#   bash deploy/azure/package-marketplace.sh licensed            # one plan only
 #   bash deploy/azure/package-marketplace.sh subsurface-qc       # the QC offer's plan
 #
 # Environment overrides (all optional):
@@ -65,6 +67,14 @@
 #   DF_ARMTTK_REQUIRE=1  With STRICT, ALSO fail when ARM-TTK could not run at all
 #                        (no pwsh / no clone; reported as "not run"), so a strict
 #                        release run cannot silently skip validation.
+#   DF_IMAGE_TAG=X.Y.Z   Pin the DeltaForge offer's images in each package to this
+#                        release: ghcr.io/deltaforge-org/deltaforge-{server,compute,gui}:latest
+#                        becomes :X.Y.Z in the compiled template's defaults and in
+#                        the wizard's image fields (which it passes as parameters). Without it a package deploys whatever
+#                        :latest is on the day a buyer deploys, so a package built
+#                        for one release would start the images of a later one.
+#                        The release orchestrator passes its version. Not applied
+#                        to subsurface-qc, which has its own image and version.
 #
 # Requirements:
 #   - az CLI with the bicep extension (az bicep build).
@@ -90,12 +100,13 @@ ARMTTK_CACHE_DIR="${DF_ARMTTK_DIR:-${AZURE_DIR}/.arm-ttk}"
 WORKSPACE_ROOT="$(cd "${AZURE_DIR}/../.." >/dev/null 2>&1 && pwd)"
 QC_AZURE_DIR="${WORKSPACE_ROOT}/delta-forge-subsurface-qc/deploy/azure"
 
-# The plans packaged with no argument: the DeltaForge offer's license tiers
-# and the pay-per-use plan (a managed application plan the Marketplace
+# The plans packaged with no argument: the DeltaForge offer's licensed plan
+# (one template for every license key: the installed license sets the tier and
+# the node limit; see deploy/azure/licensed.bicep) and the pay-per-use plan (a managed application plan the Marketplace
 # metering service bills per DFCU; see deploy/azure/payg.bicep).
-ALL_TIERS=(community standard professional payg)
+ALL_TIERS=(licensed payg)
 # Every plan this script packages.
-KNOWN_PLANS=(community standard professional payg subsurface-qc)
+KNOWN_PLANS=(licensed payg subsurface-qc)
 
 # plan_bicep <plan> / plan_ui <plan>: the template and the wizard of a plan.
 plan_bicep() {
@@ -112,7 +123,15 @@ plan_ui() {
   esac
 }
 
-# Plans may be passed as positional args; default to the three tiers.
+# The release the DeltaForge offer's packages pin their images to (empty: :latest).
+IMAGE_TAG="${DF_IMAGE_TAG:-}"
+PINNED_IMAGES=(deltaforge-server deltaforge-compute deltaforge-gui)
+if [ -n "${IMAGE_TAG}" ] && ! printf '%s' "${IMAGE_TAG}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
+  printf '%s\n' "[package-marketplace] ERROR: DF_IMAGE_TAG='${IMAGE_TAG}' is not a release version (X.Y.Z)." >&2
+  exit 1
+fi
+
+# Plans may be passed as positional args; default to the offer's plans.
 if [ "$#" -gt 0 ]; then
   TIERS=("$@")
 else
@@ -382,6 +401,38 @@ build_tier() {
     err "failed to copy createUiDefinition.json into ${tier_stage}; skipping ${tier}."
     printf '%s\n' "${tier}|-|skip-copy-ui"
     return 1
+  fi
+
+  # Step 2b: pin the DeltaForge images to the release (DF_IMAGE_TAG) in both
+  # staged files: the template's parameter defaults and the wizard's image
+  # fields, whose values the wizard passes as parameters (a wizard still on
+  # :latest would override a pinned template). Then prove neither file names an
+  # unpinned DeltaForge image, and that the template names the pinned server.
+  if [ -n "${IMAGE_TAG}" ] && [ "${tier}" != "subsurface-qc" ]; then
+    local sed_args=() image staged_file
+    for image in "${PINNED_IMAGES[@]}"; do
+      sed_args+=(-e "s#ghcr.io/deltaforge-org/${image}:latest#ghcr.io/deltaforge-org/${image}:${IMAGE_TAG}#g")
+    done
+    for staged_file in "${main_template}" "${staged_ui}"; do
+      if ! sed "${sed_args[@]}" "${staged_file}" > "${staged_file}.pinned" || ! mv -f "${staged_file}.pinned" "${staged_file}"; then
+        err "could not pin the images in $(basename "${staged_file}") of ${tier} to ${IMAGE_TAG}; skipping ${tier}."
+        printf '%s\n' "${tier}|-|skip-pin-failed"
+        return 1
+      fi
+      for image in "${PINNED_IMAGES[@]}"; do
+        if grep -q "ghcr.io/deltaforge-org/${image}:latest" "${staged_file}"; then
+          err "${tier}: ${image}:latest is still in $(basename "${staged_file}") after pinning; skipping ${tier}."
+          printf '%s\n' "${tier}|-|skip-pin-failed"
+          return 1
+        fi
+      done
+    done
+    if ! grep -q "ghcr.io/deltaforge-org/deltaforge-server:${IMAGE_TAG}" "${main_template}"; then
+      err "${tier}: the template names no deltaforge-server image to pin; skipping ${tier}."
+      printf '%s\n' "${tier}|-|skip-pin-failed"
+      return 1
+    fi
+    log "Pinned the DeltaForge images to ${IMAGE_TAG}."
   fi
 
   # Step 3: zip the staged contents (both files at the archive root).

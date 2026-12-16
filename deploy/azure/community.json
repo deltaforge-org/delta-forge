@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.44.1.10279",
-      "templateHash": "13034018105329904769"
+      "templateHash": "5640538214696011852"
     }
   },
   "parameters": {
@@ -42,7 +42,7 @@
       "type": "int",
       "defaultValue": 1,
       "minValue": 0,
-      "maxValue": 1,
+      "maxValue": 64,
       "metadata": {
         "description": "Replicas the worker app keeps while nothing asks for more (also the default pool minimum)."
       }
@@ -69,6 +69,15 @@
     "registryPassword": {
       "type": "securestring",
       "defaultValue": ""
+    },
+    "maxComputeNodes": {
+      "type": "int",
+      "defaultValue": 10,
+      "minValue": 1,
+      "maxValue": 64,
+      "metadata": {
+        "description": "Most worker replicas: the Azure bound of the worker app and the default pool maximum. The installed license decides how many nodes actually run; apply the template again to raise this bound."
+      }
     },
     "initImage": {
       "type": "string",
@@ -229,8 +238,7 @@
     }
   },
   "variables": {
-    "tier": "community",
-    "maxComputeNodes": 1
+    "tier": "licensed"
   },
   "resources": [
     {
@@ -260,7 +268,7 @@
             "value": "[variables('tier')]"
           },
           "maxComputeNodes": {
-            "value": "[variables('maxComputeNodes')]"
+            "value": "[parameters('maxComputeNodes')]"
           },
           "location": {
             "value": "[parameters('location')]"
@@ -408,14 +416,14 @@
             "_generator": {
               "name": "bicep",
               "version": "0.44.1.10279",
-              "templateHash": "4399783530660397968"
+              "templateHash": "9574424564918543800"
             }
           },
           "parameters": {
             "tier": {
               "type": "string",
               "metadata": {
-                "description": "Plan this template is packaged for (community | standard | professional, or payg for Azure Marketplace pay per use). Informational; drives resource tags only."
+                "description": "Plan this template is packaged for (licensed, or payg for Azure Marketplace pay per use). Informational; drives resource tags only."
               }
             },
             "maxComputeNodes": {
@@ -423,7 +431,7 @@
               "minValue": 1,
               "maxValue": 64,
               "metadata": {
-                "description": "Most replicas of the worker app. The control-plane app runs no compute node of its own, so this is every node the license permits; the tier wrappers keep one in hand for the replica a new revision starts before the old one stops."
+                "description": "Most replicas of the worker app. The control-plane app runs no compute node of its own, so it bounds the nodes the license permits (the autoscaler clamps the pool to the license); keep one in hand for the replica a new revision starts before the old one stops."
               }
             },
             "location": {

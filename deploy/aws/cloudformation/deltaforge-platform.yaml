@@ -1,13 +1,8 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
-  DeltaForge on AWS - single Platform node, fully self-contained. Provisions and
-  bootstraps DeltaForge with no manual steps: an RDS for PostgreSQL catalog (TLS),
-  an EFS file system for /data (config + git workspace clones), an S3 bucket for
-  Delta/zone table data, AWS Secrets Manager for generated secrets, and an ECS
-  Fargate task (the Platform container, headless) with a task IAM role that reads
-  S3 and a Caddy sidecar that terminates HTTPS. Fronted by a Network Load Balancer
-  with a stable DNS name. This is the AWS analogue of deploy/azure/main.bicep; the
-  container env contract is identical.
+  Run DeltaForge on a single node in your AWS account. Load files into Delta
+  tables on S3 and share the results through the web console. The stack sets
+  up the application, catalog, storage and HTTPS endpoint.
 
 # ---------------------------------------------------------------------------
 # Parameters - this template IS the deployment interface (mirrors the Bicep).

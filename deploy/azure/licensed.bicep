@@ -1,16 +1,19 @@
-// DeltaForge on Azure - Professional tier.
+// DeltaForge on Azure - licensed (bring your own license key).
 //
-// THIN per-tier wrapper. The whole implementation (control plane + GUI + worker
-// app + PostgreSQL + Blob + NFS storage + Key Vault + managed environment +
-// identities) lives in ONE place: modules/platform.bicep. This wrapper only
-// fixes the tier and the most worker replicas, then passes every other
-// parameter straight through. Single code path: the body is never copied per
-// tier.
+// THIN wrapper, like payg.bicep: the whole implementation (control plane + GUI +
+// worker app + PostgreSQL + Blob + NFS storage + Key Vault + managed environment
+// + identities) lives in ONE place, modules/platform.bicep, and every other
+// parameter passes straight through (single code path).
 //
-// maxComputeNodes = 9: the Professional license permits 10 nodes and the control-plane
-// app runs none, so one is kept in hand for the replica a new revision starts
-// before the old one stops. Bicep cannot read the license, so the ceiling is a
-// per-template constant.
+// One template serves every license: the installed key decides the tier and
+// how many nodes may run. The control plane's autoscaler clamps every pool to
+// the license's node allowance (license_max_nodes in
+// delta-forge-control/src/api/autoscaler.rs), so a Community key runs its two
+// nodes and a Professional key its ten under the same template.
+// maxComputeNodes is only the Azure bound of the worker app (Container Apps'
+// maxReplicas and the default pool's maximum); applying this template again
+// with a larger value raises it. This replaces the per-license wrappers
+// community.bicep, standard.bicep and professional.bicep (2026-12-16).
 
 // ----------------------------- Pass-through params --------------------------
 param location string = resourceGroup().location
@@ -25,7 +28,7 @@ param guiImage string = 'ghcr.io/deltaforge-org/deltaforge-gui:latest'
 param scaleTargetTokenSecretName string = ''
 @description('Replicas the worker app keeps while nothing asks for more (also the default pool minimum).')
 @minValue(0)
-@maxValue(9)
+@maxValue(64)
 param computeMinReplicas int = 1
 @description('How the platform signs in to PostgreSQL: password, or entra (Microsoft Entra with the deployment identity; choose it on a new deployment).')
 @allowed([ 'password', 'entra' ])
@@ -35,6 +38,11 @@ param registryServer string = ''
 param registryUsername string = ''
 @secure()
 param registryPassword string = ''
+
+@description('Most worker replicas: the Azure bound of the worker app and the default pool maximum. The installed license decides how many nodes actually run; apply the template again to raise this bound.')
+@minValue(1)
+@maxValue(64)
+param maxComputeNodes int = 10
 
 param initImage string = 'mcr.microsoft.com/azurelinux/base/core:3.0'
 param cpuCores string = '2.0'
@@ -95,9 +103,8 @@ param entraSsoDefaultRole string = 'DATA_ANALYST'
 param entraSsoGroupMap string = ''
 
 
-// ----------------------------- Tier constants -------------------------------
-var tier = 'professional'
-var maxComputeNodes = 9 // Professional ceiling is 10 nodes; keep 1 in hand.
+// ----------------------------- Plan constants -------------------------------
+var tier = 'licensed'
 
 // ----------------------------- Single implementation ------------------------
 // Customer usage attribution (Azure Marketplace tracking). Partner Center

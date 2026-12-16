@@ -6,7 +6,7 @@
     "config": {
       "isWizard": false,
       "basics": {
-        "description": "Deploy DeltaForge on Azure in a few clicks: paste your license key, choose an admin login, done. Everything else (PostgreSQL catalog, ADLS Gen2 and NFS storage, Key Vaults, autoscaled compute workers) is provisioned with working defaults, and internal credentials are generated automatically and stored in the deployment Key Vault."
+        "description": "Run SQL, scheduled pipelines and graph analysis on shared Delta tables in your own Azure subscription. Enter your DeltaForge license key and choose an admin login. A free Community key is available. Azure resource charges apply."
       }
     },
     "basics": [

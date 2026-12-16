@@ -6,7 +6,7 @@
     "config": {
       "isWizard": false,
       "basics": {
-        "description": "Deploy DeltaForge on Azure in a few clicks: paste your license key, choose an admin login, done. Everything else (PostgreSQL catalog, ADLS Gen2 and NFS storage, Key Vaults, autoscaled compute workers) is provisioned with working defaults, and internal credentials are generated automatically and stored in the deployment Key Vault."
+        "description": "Run SQL, scheduled pipelines and graph analysis on shared Delta tables in your Azure subscription. No license key is needed. Azure Marketplace bills for DeltaForge compute usage on your Azure invoice. Azure infrastructure is billed separately."
       }
     },
     "basics": [
@@ -16,7 +16,7 @@
         "visible": true,
         "options": {
           "icon": "Info",
-          "text": "Pay per use: Azure Marketplace bills the compute DeltaForge uses, per DFCU (one DFCU is one core for one hour), on your Azure invoice. No license key is needed, every feature is included, and you choose how many compute nodes may run. Azure infrastructure (Container Apps, PostgreSQL, storage) is billed by Azure as usual."
+          "text": "Pay per use: Azure Marketplace bills the compute DeltaForge uses, per DFCU (one DFCU is one core running queries for one hour; an idle node uses none), on your Azure invoice. No license key is needed, every feature is included, and you choose how many compute nodes may run. Azure infrastructure (Container Apps, PostgreSQL, storage) is billed by Azure as usual."
         }
       },
       {
@@ -266,97 +266,8 @@
             "visible": true,
             "options": {
               "icon": "Info",
-              "text": "Every field here has a working default. Override container images only for a private or air-gapped registry, and adjust sizing only if you understand the Azure Container Apps Consumption limits (0.25 to 4 vCPU)."
+              "text": "Every field here has a working default. Adjust sizing only if you understand the Azure Container Apps Consumption limits (0.25 to 4 vCPU). This plan always runs the DeltaForge container images of its release."
             }
-          },
-          {
-            "name": "imageSection",
-            "type": "Microsoft.Common.Section",
-            "label": "Container images",
-            "elements": [
-              {
-                "name": "image",
-                "type": "Microsoft.Common.TextBox",
-                "label": "Platform image",
-                "defaultValue": "ghcr.io/deltaforge-org/deltaforge-server:latest",
-                "toolTip": "Fully-qualified DeltaForge Platform container image reference. Defaults to the published public image.",
-                "constraints": {
-                  "required": true,
-                  "regex": "^[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?(@sha256:[A-Fa-f0-9]{64})?$",
-                  "validationMessage": "Enter a valid container image reference, e.g. ghcr.io/deltaforge-org/deltaforge-server:latest."
-                }
-              },
-              {
-                "name": "computeImage",
-                "type": "Microsoft.Common.TextBox",
-                "label": "Compute (worker) image",
-                "defaultValue": "ghcr.io/deltaforge-org/deltaforge-compute:latest",
-                "toolTip": "Fully-qualified DeltaForge Compute container image every worker replica runs. Defaults to the published public image.",
-                "constraints": {
-                  "required": true,
-                  "regex": "^[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?(@sha256:[A-Fa-f0-9]{64})?$",
-                  "validationMessage": "Enter a valid container image reference, e.g. ghcr.io/deltaforge-org/deltaforge-compute:latest."
-                }
-              },
-              {
-                "name": "guiImage",
-                "type": "Microsoft.Common.TextBox",
-                "label": "GUI image",
-                "defaultValue": "ghcr.io/deltaforge-org/deltaforge-gui:latest",
-                "toolTip": "Fully-qualified DeltaForge GUI container image the browser GUI app runs. Defaults to the published public image.",
-                "constraints": {
-                  "required": true,
-                  "regex": "^[A-Za-z0-9][A-Za-z0-9._/-]*(:[A-Za-z0-9._-]+)?(@sha256:[A-Fa-f0-9]{64})?$",
-                  "validationMessage": "Enter a valid container image reference, e.g. ghcr.io/deltaforge-org/deltaforge-gui:latest."
-                }
-              }
-            ]
-          },
-          {
-            "name": "registrySection",
-            "type": "Microsoft.Common.Section",
-            "label": "Private registry (optional)",
-            "elements": [
-              {
-                "name": "registryServer",
-                "type": "Microsoft.Common.TextBox",
-                "label": "Registry login server",
-                "defaultValue": "",
-                "toolTip": "Private registry login server (e.g. myregistry.azurecr.io). Leave blank to pull the default public images.",
-                "constraints": {
-                  "required": false,
-                  "regex": "^$|^[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]+)?$",
-                  "validationMessage": "Enter a valid registry host or leave blank."
-                }
-              },
-              {
-                "name": "registryUsername",
-                "type": "Microsoft.Common.TextBox",
-                "label": "Registry username",
-                "defaultValue": "",
-                "toolTip": "Username for the private registry. Only needed when a registry login server is set.",
-                "constraints": {
-                  "required": false,
-                  "regex": "^.{0,256}$",
-                  "validationMessage": "Maximum 256 characters."
-                }
-              },
-              {
-                "name": "registryPassword",
-                "type": "Microsoft.Common.PasswordBox",
-                "label": {
-                  "password": "Registry password / token",
-                  "confirmPassword": "Confirm registry password"
-                },
-                "toolTip": "Password or token for the private registry. Only needed when a registry login server is set.",
-                "constraints": {
-                  "required": false
-                },
-                "options": {
-                  "hideConfirmation": false
-                }
-              }
-            ]
           },
           {
             "name": "sizingSection",
@@ -566,7 +477,7 @@
                 "type": "Microsoft.Common.TextBox",
                 "label": "Daily DFCU cap",
                 "defaultValue": "0",
-                "toolTip": "The most DFCU the deployment may use per day, a spending cap. 0 for none.",
+                "toolTip": "A daily spending cap in DFCU. Once the day's usage reaches it, new statements are refused until midnight UTC; statements already running finish. 0 for none.",
                 "constraints": {
                   "required": true,
                   "regex": "^[0-9]{1,9}$",
@@ -611,12 +522,6 @@
       "msgraphTenantId": "[if(equals(steps('mailStep').mailProvider, 'msgraph'), steps('mailStep').msgraphSection.msgraphTenantId, '')]",
       "msgraphClientId": "[if(equals(steps('mailStep').mailProvider, 'msgraph'), steps('mailStep').msgraphSection.msgraphClientId, '')]",
       "msgraphClientSecret": "[if(equals(steps('mailStep').mailProvider, 'msgraph'), steps('mailStep').msgraphSection.msgraphClientSecret, '')]",
-      "image": "[steps('advancedStep').imageSection.image]",
-      "computeImage": "[steps('advancedStep').imageSection.computeImage]",
-      "guiImage": "[steps('advancedStep').imageSection.guiImage]",
-      "registryServer": "[steps('advancedStep').registrySection.registryServer]",
-      "registryUsername": "[steps('advancedStep').registrySection.registryUsername]",
-      "registryPassword": "[steps('advancedStep').registrySection.registryPassword]",
       "cpuCores": "[steps('advancedStep').sizingSection.cpuCores]",
       "memory": "[steps('advancedStep').sizingSection.memory]",
       "computeCpuCores": "[steps('advancedStep').sizingSection.computeCpuCores]",
